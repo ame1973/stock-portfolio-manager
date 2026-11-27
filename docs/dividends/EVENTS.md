@@ -97,6 +97,31 @@ remain in the authenticated in-memory workspace; they are not written to the bro
 address bar, local storage or an offline cache. The five-item mobile navigation links
 to this page; corporate actions remain reachable from the transaction page.
 
+### Browse recorded event dates
+
+Choose **View dividend timeline** to open a month calendar and its event list. Select
+an `EX_DATE` or `PAY_DATE` basis and a month; changing either restarts pagination.
+The calendar counts only the currently loaded page, not the whole month, and the
+next-page control is enabled only when a continuation is returned. Each page is an
+independent read and concurrent changes can move records between pages. A missing
+selected date is omitted, not estimated or converted to zero; an empty page does not
+prove an empty or complete month.
+
+The displayed values are retained event decisions, not proof of a declaration,
+verified documents, holdings, eligibility, income or payment. The current event
+model does not distinguish future declared distributions from estimates, and the
+calendar does not infer this from workflow status or dates. The list keeps decimal
+strings unchanged. Choosing an event closes the timeline, clears the separate event
+filters and searches for its stable ID. Calendar data, filters and cursors are held
+only in the mounted component; changing the month, basis or closing an editor aborts
+or refreshes the read. Offline, loading and error states hide previous results.
+
+In an isolated, clean checkout, run the synthetic browser check with
+`npm run build && npm run test:e2e:timeline`.
+It uses a freshly generated test database, keeps ordinary Uvicorn access/error output
+in an owner-only temporary log, and does not record browser traces, video or filled
+forms. It does not exercise live provider traffic or deployment data.
+
 Opening an event reads its rejection state separately. A rejection can change while
 its event DTO and ETag stay unchanged; the page therefore provides an explicit
 rejection refresh, labels the last successful read, and refuses to associate responses

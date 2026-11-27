@@ -20,6 +20,7 @@ import { CandidateEventMatchForm } from "./CandidateEventMatchForm";
 import { DividendEstimatePanel } from "./DividendEstimatePanel";
 import { DividendEvidenceReviewPanel } from "./DividendEvidenceReviewPanel";
 import { DividendEvidenceReviewQueue } from "./DividendEvidenceReviewQueue";
+import { DividendTimeline } from "./DividendTimeline";
 import { DividendProjectionPanel } from "./DividendProjectionPanel";
 import { DividendReceiptPanel } from "./DividendReceiptPanel";
 import { DividendRevisionPreviewPanel } from "./DividendRevisionPreviewPanel";
@@ -244,6 +245,8 @@ export function DividendEventsPage() {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [previewTarget, setPreviewTarget] = useState<Event | null>(null);
   const [reviewQueueOpen, setReviewQueueOpen] = useState(false);
+  const [timelineOpen, setTimelineOpen] = useState(false);
+  const [timelineRefresh, setTimelineRefresh] = useState(0);
   const previewOpener = useRef<HTMLButtonElement | null>(null);
   const pageTitle = useRef<HTMLHeadingElement | null>(null);
   const [estimateRefresh, setEstimateRefresh] = useState(0);
@@ -262,11 +265,12 @@ export function DividendEventsPage() {
   const editing = editor !== null || previewTarget !== null;
   const eventsReady = !!result.data && !result.isFetching && !result.isError && !result.isPaused;
   const previewEvent = previewTarget && result.data?.items.find(record => record.id === previewTarget.id);
-  function openQueueEvent(eventId: string) {
+  function openSelectedEvent(eventId: string) {
     if (editing) return;
     setFilters(initialFilters);
     page.search(eventId);
     setReviewQueueOpen(false);
+    setTimelineOpen(false);
     requestAnimationFrame(() => pageTitle.current?.focus());
   }
   function closePreview() {
@@ -281,6 +285,7 @@ export function DividendEventsPage() {
     if (editor?.mode === "estimate") setEstimateRefresh(value => value + 1);
     if (editor?.mode === "projection") setProjectionRefresh(value => value + 1);
     if (editor?.mode === "receipt" || editor?.mode === "receipt-void") setReceiptRefresh(value => value + 1);
+    setTimelineRefresh(value => value + 1);
     setEditor(null); void cache.invalidateQueries({ queryKey: ["dividends"] });
   }
   return <div className="grid min-w-0 gap-6"><header className="flex flex-wrap items-start justify-between gap-4"><div className="max-w-3xl"><h1 ref={pageTitle} tabIndex={-1} className="text-2xl font-semibold">股息事件</h1>
@@ -296,9 +301,12 @@ export function DividendEventsPage() {
         : <EventEditor editor={editor} onCancel={closeEditor} onSaved={record => { setNotice({ id: record.id, mode: editor.mode }); closeEditor(); }} />)}
     {previewTarget && <DividendRevisionPreviewPanel key={previewTarget.id} event={previewEvent ?? previewTarget}
       enabled={editor === null && eventsReady && !!previewEvent} eventReadVersion={result.dataUpdatedAt} onClose={closePreview} />}
-    <div><Button type="button" variant="outline" disabled={editing} aria-expanded={reviewQueueOpen} onClick={() => setReviewQueueOpen(value => !value)}>
-      {reviewQueueOpen ? "收合跨事件證據審核" : "查看跨事件證據審核"}</Button></div>
-    {reviewQueueOpen && <DividendEvidenceReviewQueue disabled={editing} onOpenEvent={openQueueEvent} />}
+    <div className="flex flex-wrap gap-3"><Button type="button" variant="outline" disabled={editing} aria-expanded={timelineOpen} onClick={() => setTimelineOpen(value => !value)}>
+      {timelineOpen ? "收合股息時間線" : "查看股息時間線"}</Button>
+      <Button type="button" variant="outline" disabled={editing} aria-expanded={reviewQueueOpen} onClick={() => setReviewQueueOpen(value => !value)}>
+        {reviewQueueOpen ? "收合跨事件證據審核" : "查看跨事件證據審核"}</Button></div>
+    {timelineOpen && <DividendTimeline disabled={editing} refresh={timelineRefresh} onOpenEvent={openSelectedEvent} />}
+    {reviewQueueOpen && <DividendEvidenceReviewQueue disabled={editing} onOpenEvent={openSelectedEvent} />}
     <details className="rounded-lg border border-border bg-surface p-4"><summary className="flex min-h-11 cursor-pointer items-center font-medium">篩選股息事件</summary>
       <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"><ReferenceSelect kind="securities" activeOnly={false} label="事件證券" value={filters.security_id} registration={{ onChange: event => filter({ security_id: event.target.value }) }} clearSelection={() => filter({ security_id: "" })} />
         <SelectField label="事件狀態" value={filters.workflow_status} onChange={event => filter({ workflow_status: event.target.value as typeof filters.workflow_status })}><option value="">全部事件狀態</option>{(Object.keys(statuses) as Event["workflow_status"][]).map(status => <option key={status} value={status}>{statuses[status]}</option>)}</SelectField>
