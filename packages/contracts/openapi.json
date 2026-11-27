@@ -14389,6 +14389,141 @@
         "title": "SourceScheduleUpdate",
         "type": "object"
       },
+      "SourceSuggestionHint": {
+        "additionalProperties": false,
+        "properties": {
+          "left_observation_id": {
+            "format": "uuid",
+            "title": "Left Observation Id",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "enum": [
+                "SAME_EX_DATE",
+                "POSSIBLE_DATE_MISMATCH",
+                "POSSIBLE_SOURCE_REVISION",
+                "DIFFERENT_EVENT_TYPES",
+                "DIFFERENT_REPORTED_DPS",
+                "DIFFERENT_CURRENCIES",
+                "AMBIGUOUS_MULTIPLE"
+              ],
+              "type": "string"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Reasons",
+            "type": "array"
+          },
+          "right_observation_id": {
+            "format": "uuid",
+            "title": "Right Observation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "left_observation_id",
+          "right_observation_id",
+          "reasons"
+        ],
+        "title": "SourceSuggestionHint",
+        "type": "object"
+      },
+      "SourceSuggestionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "security_id": {
+            "format": "uuid",
+            "title": "Security Id",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedSourcePin"
+            },
+            "maxItems": 100,
+            "minItems": 2,
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "security_id",
+          "sources"
+        ],
+        "title": "SourceSuggestionRequest",
+        "type": "object"
+      },
+      "SourceSuggestionResult": {
+        "additionalProperties": false,
+        "properties": {
+          "current_use_scope": {
+            "const": "REVALIDATION_REQUIRED",
+            "default": "REVALIDATION_REQUIRED",
+            "title": "Current Use Scope",
+            "type": "string"
+          },
+          "document_verification": {
+            "const": "NOT_ESTABLISHED",
+            "default": "NOT_ESTABLISHED",
+            "title": "Document Verification",
+            "type": "string"
+          },
+          "eligibility_scope": {
+            "const": "NOT_ESTABLISHED",
+            "default": "NOT_ESTABLISHED",
+            "title": "Eligibility Scope",
+            "type": "string"
+          },
+          "event_match_scope": {
+            "const": "NOT_ESTABLISHED",
+            "default": "NOT_ESTABLISHED",
+            "title": "Event Match Scope",
+            "type": "string"
+          },
+          "hints": {
+            "items": {
+              "$ref": "#/components/schemas/SourceSuggestionHint"
+            },
+            "maxItems": 4950,
+            "title": "Hints",
+            "type": "array"
+          },
+          "history_completeness": {
+            "const": "UNVERIFIED",
+            "default": "UNVERIFIED",
+            "title": "History Completeness",
+            "type": "string"
+          },
+          "scope": {
+            "const": "SOURCE_SUGGESTIONS_ONLY",
+            "default": "SOURCE_SUGGESTIONS_ONLY",
+            "title": "Scope",
+            "type": "string"
+          },
+          "security_id": {
+            "format": "uuid",
+            "title": "Security Id",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestedSource"
+            },
+            "maxItems": 100,
+            "minItems": 2,
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "security_id",
+          "sources",
+          "hints"
+        ],
+        "title": "SourceSuggestionResult",
+        "type": "object"
+      },
       "SplitObservationRecord": {
         "additionalProperties": false,
         "properties": {
@@ -14608,6 +14743,96 @@
           }
         },
         "title": "Success",
+        "type": "object"
+      },
+      "SuggestedSource": {
+        "additionalProperties": false,
+        "properties": {
+          "observation_id": {
+            "format": "uuid",
+            "title": "Observation Id",
+            "type": "string"
+          },
+          "origin_group": {
+            "enum": [
+              "EODHD",
+              "ALPHAVANTAGE",
+              "MASSIVE",
+              "YAHOO",
+              "HKEX_OFFICIAL",
+              "SEC_OFFICIAL",
+              "USER_VERIFIED"
+            ],
+            "title": "Origin Group",
+            "type": "string"
+          },
+          "provider_id": {
+            "enum": [
+              "eodhd",
+              "alphavantage",
+              "massive",
+              "yahoo",
+              "yfinance",
+              "hkex_evidence",
+              "sec_evidence",
+              "manual"
+            ],
+            "title": "Provider Id",
+            "type": "string"
+          },
+          "source_currency": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "minLength": 3,
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Currency"
+          },
+          "source_sha256": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "observation_id",
+          "source_sha256",
+          "provider_id",
+          "origin_group",
+          "source_currency"
+        ],
+        "title": "SuggestedSource",
+        "type": "object"
+      },
+      "SuggestedSourcePin": {
+        "additionalProperties": false,
+        "properties": {
+          "observation_id": {
+            "format": "uuid",
+            "title": "Observation Id",
+            "type": "string"
+          },
+          "source_sha256": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "observation_id",
+          "source_sha256"
+        ],
+        "title": "SuggestedSourcePin",
         "type": "object"
       },
       "SyncDividendRequest": {
@@ -27156,6 +27381,127 @@
           }
         ],
         "summary": "Dividends",
+        "tags": [
+          "Source observations"
+        ]
+      }
+    },
+    "/api/v1/dividends/observations/suggestions": {
+      "post": {
+        "description": "Compare explicitly pinned source assertions without merging or writing them.",
+        "operationId": "suggest_dividend_observation_pairs",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 16,
+              "title": "X-Csrf-Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 16,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceSuggestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceSuggestionResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Suggest Pairs",
         "tags": [
           "Source observations"
         ]

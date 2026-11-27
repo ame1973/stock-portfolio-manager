@@ -155,6 +155,10 @@ def test_executable_openapi_is_generated_and_matches_implemented_baseline() -> N
         ): "get_recorded_dividend_receipt_void_inputs",
         ("/api/v1/dividends/direct-receipts", "post"): "create_direct_dividend_receipt",
         ("/api/v1/dividends/direct-receipts/{id}/void", "post"): "void_direct_dividend_receipt",
+        (
+            "/api/v1/dividends/observations/suggestions",
+            "post",
+        ): "suggest_dividend_observation_pairs",
         ("/api/v1/dividends/candidates", "get"): "list_dividend_candidates",
         ("/api/v1/dividends/candidates", "post"): "create_dividend_candidate",
         ("/api/v1/dividends/candidates/{id}", "get"): "get_dividend_candidate",
@@ -270,6 +274,53 @@ def test_evidence_review_contract_is_private_bounded_and_unverified() -> None:
         assert page["properties"][name]["const"] == expected
     assert record["properties"]["acknowledgement_scope"]["const"] == "NOT_ESTABLISHED"
     assert {"revision_id", "revision_no", "resolved_by_revision_id"} <= set(record["required"])
+
+
+def test_source_suggestion_contract_is_private_bounded_and_review_only() -> None:
+    spec = create_app().openapi()
+    operation = spec["paths"]["/api/v1/dividends/observations/suggestions"]["post"]
+    assert operation["operationId"] == "suggest_dividend_observation_pairs"
+    assert operation["security"] == [{"cookieAuth": []}]
+    headers = {value["name"]: value for value in operation["parameters"] if value["in"] == "header"}
+    assert all(headers[name]["required"] for name in ("X-CSRF-Token", "Idempotency-Key"))
+    assert operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].endswith(
+        "/SourceSuggestionRequest"
+    )
+    schemas = spec["components"]["schemas"]
+    request, pin, result, source, hint = (
+        schemas[name]
+        for name in (
+            "SourceSuggestionRequest",
+            "SuggestedSourcePin",
+            "SourceSuggestionResult",
+            "SuggestedSource",
+            "SourceSuggestionHint",
+        )
+    )
+    assert all(
+        model["additionalProperties"] is False for model in (request, pin, result, source, hint)
+    )
+    assert request["properties"]["sources"]["minItems"] == 2
+    assert request["properties"]["sources"]["maxItems"] == 100
+    assert pin["properties"]["source_sha256"]["minLength"] == 64
+    assert pin["properties"]["source_sha256"]["maxLength"] == 64
+    assert result["properties"]["hints"]["maxItems"] == 4_950
+    assert set(source["properties"]) == {
+        "observation_id",
+        "source_sha256",
+        "provider_id",
+        "origin_group",
+        "source_currency",
+    }
+    for name, expected in (
+        ("scope", "SOURCE_SUGGESTIONS_ONLY"),
+        ("history_completeness", "UNVERIFIED"),
+        ("current_use_scope", "REVALIDATION_REQUIRED"),
+        ("event_match_scope", "NOT_ESTABLISHED"),
+        ("document_verification", "NOT_ESTABLISHED"),
+        ("eligibility_scope", "NOT_ESTABLISHED"),
+    ):
+        assert result["properties"][name]["const"] == expected
 
 
 def test_revision_preview_contract_is_private_bounded_and_unverified() -> None:

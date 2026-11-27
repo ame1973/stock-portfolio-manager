@@ -937,6 +937,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dividends/observations/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Pairs
+         * @description Compare explicitly pinned source assertions without merging or writing them.
+         */
+        post: operations["suggest_dividend_observation_pairs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dividends/receipts": {
         parameters: {
             query?: never;
@@ -7672,6 +7692,79 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** SourceSuggestionHint */
+        SourceSuggestionHint: {
+            /**
+             * Left Observation Id
+             * Format: uuid
+             */
+            left_observation_id: string;
+            /** Reasons */
+            reasons: ("SAME_EX_DATE" | "POSSIBLE_DATE_MISMATCH" | "POSSIBLE_SOURCE_REVISION" | "DIFFERENT_EVENT_TYPES" | "DIFFERENT_REPORTED_DPS" | "DIFFERENT_CURRENCIES" | "AMBIGUOUS_MULTIPLE")[];
+            /**
+             * Right Observation Id
+             * Format: uuid
+             */
+            right_observation_id: string;
+        };
+        /** SourceSuggestionRequest */
+        SourceSuggestionRequest: {
+            /**
+             * Security Id
+             * Format: uuid
+             */
+            security_id: string;
+            /** Sources */
+            sources: components["schemas"]["SuggestedSourcePin"][];
+        };
+        /** SourceSuggestionResult */
+        SourceSuggestionResult: {
+            /**
+             * Current Use Scope
+             * @default REVALIDATION_REQUIRED
+             * @constant
+             */
+            current_use_scope: "REVALIDATION_REQUIRED";
+            /**
+             * Document Verification
+             * @default NOT_ESTABLISHED
+             * @constant
+             */
+            document_verification: "NOT_ESTABLISHED";
+            /**
+             * Eligibility Scope
+             * @default NOT_ESTABLISHED
+             * @constant
+             */
+            eligibility_scope: "NOT_ESTABLISHED";
+            /**
+             * Event Match Scope
+             * @default NOT_ESTABLISHED
+             * @constant
+             */
+            event_match_scope: "NOT_ESTABLISHED";
+            /** Hints */
+            hints: components["schemas"]["SourceSuggestionHint"][];
+            /**
+             * History Completeness
+             * @default UNVERIFIED
+             * @constant
+             */
+            history_completeness: "UNVERIFIED";
+            /**
+             * Scope
+             * @default SOURCE_SUGGESTIONS_ONLY
+             * @constant
+             */
+            scope: "SOURCE_SUGGESTIONS_ONLY";
+            /**
+             * Security Id
+             * Format: uuid
+             */
+            security_id: string;
+            /** Sources */
+            sources: components["schemas"]["SuggestedSource"][];
+        };
         /** SplitObservationRecord */
         SplitObservationRecord: {
             /**
@@ -7779,6 +7872,38 @@ export interface components {
              * @default true
              */
             ok: boolean;
+        };
+        /** SuggestedSource */
+        SuggestedSource: {
+            /**
+             * Observation Id
+             * Format: uuid
+             */
+            observation_id: string;
+            /**
+             * Origin Group
+             * @enum {string}
+             */
+            origin_group: "EODHD" | "ALPHAVANTAGE" | "MASSIVE" | "YAHOO" | "HKEX_OFFICIAL" | "SEC_OFFICIAL" | "USER_VERIFIED";
+            /**
+             * Provider Id
+             * @enum {string}
+             */
+            provider_id: "eodhd" | "alphavantage" | "massive" | "yahoo" | "yfinance" | "hkex_evidence" | "sec_evidence" | "manual";
+            /** Source Currency */
+            source_currency: string | null;
+            /** Source Sha256 */
+            source_sha256: string;
+        };
+        /** SuggestedSourcePin */
+        SuggestedSourcePin: {
+            /**
+             * Observation Id
+             * Format: uuid
+             */
+            observation_id: string;
+            /** Source Sha256 */
+            source_sha256: string;
         };
         /** SyncDividendRequest */
         SyncDividendRequest: {
@@ -15071,6 +15196,87 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    suggest_dividend_observation_pairs: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": string;
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceSuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceSuggestionResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

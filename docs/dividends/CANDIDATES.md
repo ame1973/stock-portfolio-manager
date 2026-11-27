@@ -3,8 +3,9 @@
 `spm_api.dividend_candidates.suggest` prepares **one separate candidate seed per
 supplied immutable source observation** and bounded pairwise hints for human review.
 It does not merge sources, mint stable event IDs, persist matches, verify documents,
-adopt dividend terms, create income or write any ledger facts. It is an internal
-calculation, not an authenticated HTTP endpoint or a completed dividend workflow.
+adopt dividend terms, create income or write any ledger facts. The calculation is
+also available through the protected, explicit-selection endpoint described below;
+neither interface completes the dividend workflow.
 
 ## Explicit input and separate seeds
 
@@ -59,6 +60,46 @@ canonical terms. A hint is neither an `EvidenceMatch` nor a request to book inco
 Only an explicit, authorized association may later be evaluated by
 [the exact evidence comparison](EVIDENCE.md), including its adjustment-basis,
 currency and conservative tolerance rules.
+
+## Protected selected-source suggestions
+
+`POST /api/v1/dividends/observations/suggestions` compares 2–100 explicitly
+selected, distinct source UUIDs for one security. Each selection must include the
+original lowercase 64-character `source_sha256`; the request cannot include
+association reasons, proposed terms or decisions. The endpoint validates each
+original v1 observation and its fingerprint rather than reconstructing the hash
+from the public redacted DTO. A source is visible only if a matching successful v1
+DIVIDENDS sighting is linked to a provider run for the signed-in owner. That
+link limits visibility; it does not establish ownership of securities or the
+accuracy or completeness of a source.
+
+The response lists exactly those selected sources in UUID order, with their hashes,
+provider/origin and explicit `source_currency`. Unsupported source currency, such
+as `EUR`, is preserved rather than replaced by the security's quote currency.
+Pairwise hints are also sorted and bounded to 4,950. A missing hint, an empty hint
+list, a same-day hint or a reused provider ID does not prove that events are
+separate or identical. No raw source payload, citation, source URL or unselected source
+is returned. The fixed `SOURCE_SUGGESTIONS_ONLY`, `UNVERIFIED`,
+`REVALIDATION_REQUIRED` and `NOT_ESTABLISHED` scope labels are not document
+verification, a canonical event match, eligibility or income. The caller must
+make an independent decision; suggestions never add an association or merge rows.
+
+The request requires the normal session, matching Origin, CSRF and
+`Idempotency-Key` header shape; session and CSRF are rechecked in the read
+transaction. The key is **not** stored or replayed: even with the same key, every
+request is recomputed from its explicit selection. No source, candidate, event,
+financial, audit or idempotency record is written and no provider configuration
+or network is accessed. As with other authenticated routes, the shared session
+dependency may refresh an idle session's `last_seen_at` separately. Responses are
+private and `no-store`.
+
+Malformed selections return 422, missing or foreign sources 404, and a stale hash
+or different security 409. Unsafe source reads return a fixed 503 without source
+content. The SQLite read rejects counted same-connection row changes before a
+result, missing-source response or stale-scope response, even if those changes were
+rolled back; it does not detect schema changes or writes on another connection.
+The ordinary read transaction provides its own WAL snapshot and this check grants
+no authority to use the sources economically.
 
 ## Inert candidate revision storage
 
@@ -383,6 +424,11 @@ permutations, frozen-copy validation and the 100-source bound. An actual capture
 v1 EODHD mock response is also reloaded from SQLite and passed through the pure
 function while the complete database remains unchanged and no provider HTTP client
 is constructed by suggestion. This is not a live provider request.
+
+`uv run pytest tests/test_dividend_observation_suggestions_api.py` exercises the
+protected explicit-selection API against synthetic captured sources, including the
+100-source bound, private scope errors and rolled-back same-connection changes.
+It does not perform a live provider request.
 
 `uv run pytest tests/test_dividend_candidate_migration.py` checks empty upgrade,
 preservation/rollback, version fencing, immutable history, source/basis scope,
