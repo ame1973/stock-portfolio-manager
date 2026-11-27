@@ -1,5 +1,6 @@
 """Read recorded ledger and retained history for a possible event revision."""
 
+import sqlite3
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Literal, cast
@@ -93,6 +94,8 @@ def read(
     The caller supplies a proposed date and rule. Historical ownership and completeness remain
     unverified, including for accounts whose recorded quantity is zero. No future decision,
     settings, amounts, payments, event revision or reconciliation task are created here.
+    SQLite-counted row changes on this connection fail the read, including rolled-back
+    changes; this does not detect schema changes or writes on other connections.
     """
     if (
         not con.in_transaction()
@@ -104,8 +107,14 @@ def read(
     ):
         raise RevisionScopeError("INVALID_DIVIDEND_REVISION_SCOPE")
     try:
+        raw = con.connection.driver_connection
+        if type(raw) is not sqlite3.Connection:
+            raise ValueError("Unsupported revision scope connection")
+        changes = raw.total_changes
         event = events.get(con, owner, event_id)
         if event is None:
+            if raw.total_changes != changes:
+                raise ValueError("Revision scope changed during the read")
             return None
         if (
             con.execute(
@@ -223,6 +232,9 @@ def read(
             or not set(retained_accounts) <= ledger_accounts
         ):
             raise ValueError("A retained account is unavailable")
-        return RevisionScope(retained, security, ex_date, as_of, rule, tuple(portfolios))
-    except (ValueError, TypeError, KeyError, OverflowError, SQLAlchemyError):
+        result = RevisionScope(retained, security, ex_date, as_of, rule, tuple(portfolios))
+        if raw.total_changes != changes:
+            raise ValueError("Revision scope changed during the read")
+        return result
+    except (ValueError, TypeError, AttributeError, KeyError, OverflowError, SQLAlchemyError):
         raise RevisionScopeError("DIVIDEND_REVISION_SCOPE_UNAVAILABLE") from None

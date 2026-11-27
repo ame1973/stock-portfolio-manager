@@ -1,5 +1,6 @@
 """Preview proposed dividend terms against retained cash without publishing a revision."""
 
+import sqlite3
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal, localcontext
@@ -289,15 +290,25 @@ def _account(
 def read(
     con: Connection, owner: UUID, event_id: UUID, proposal: RevisionProposal
 ) -> RevisionPreview | None:
-    """Calculate hypothetical recorded differences in one snapshot, not financial authority."""
+    """Calculate hypothetical recorded differences in one snapshot, not financial authority.
+
+    SQLite-counted row changes on this connection fail the read, including rolled-back
+    changes; this does not detect schema changes or writes on other connections.
+    """
     if not con.in_transaction() or not all(isinstance(value, UUID) for value in (owner, event_id)):
         raise RevisionPreviewError("INVALID_DIVIDEND_REVISION_PREVIEW")
     try:
+        raw = con.connection.driver_connection
+        if type(raw) is not sqlite3.Connection:
+            raise ValueError("Unsupported revision preview connection")
+        changes = raw.total_changes
         if not isinstance(proposal, RevisionProposal):
             raise ValueError("Invalid proposal")
         proposal = RevisionProposal.model_validate(proposal.model_dump(warnings="error"))
         current = events.get(con, owner, event_id)
         if current is None:
+            if raw.total_changes != changes:
+                raise ValueError("Revision preview changed during the read")
             return None
         snapshot = revision_scope.read(
             con,
@@ -432,10 +443,14 @@ def read(
             for portfolio in snapshot.portfolios
             for pin, observation in zip(portfolio.accounts, portfolio.book.accounts, strict=True)
         )
-        return RevisionPreview(snapshot, proposal, result)
+        answer = RevisionPreview(snapshot, proposal, result)
+        if raw.total_changes != changes:
+            raise ValueError("Revision preview changed during the read")
+        return answer
     except (
         ValueError,
         TypeError,
+        AttributeError,
         KeyError,
         OverflowError,
         SQLAlchemyError,

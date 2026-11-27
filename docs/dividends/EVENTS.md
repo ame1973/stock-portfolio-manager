@@ -2573,6 +2573,14 @@ last-seen timestamp. It does not establish payment, historical ownership, comple
 eligibility, accept proposed terms, remove the existing revision/rejection fences, or produce a
 reconciliation task.
 
+The recorded revision-scope reader, hypothetical calculation and protected route each compare
+SQLite's same-connection `total_changes` across their own reads. A counted row change during a
+read, including one subsequently rolled back, fails closed; the route returns a fixed 503 and its
+transaction rolls back rather than committing a reentrant write. Earlier unrelated changes are
+not mistaken for changes made during the read. This check does not detect schema changes or writes
+on other connections; each request retains its own WAL snapshot. It is not authentication,
+financial eligibility, a complete-history claim, or permission to publish a new revision.
+
 ## Hypothetical revision preview in the browser
 
 Open an event and choose **預覽擬議修訂**. The form freezes its event and reads every current

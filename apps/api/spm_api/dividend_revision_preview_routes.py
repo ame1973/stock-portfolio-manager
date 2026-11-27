@@ -1,6 +1,7 @@
 """Private, read-only hypothetical dividend-revision comparisons."""
 
 import hmac
+import sqlite3
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -224,6 +225,10 @@ def revision_preview(
     """Recompute every page; the cursor only detects changes to the displayed snapshot."""
     try:
         with unit_of_work(request.app.state.engine) as con:
+            raw = con.connection.driver_connection
+            if type(raw) is not sqlite3.Connection:
+                raise ValueError("Unsupported revision preview connection")
+            changes = raw.total_changes
             auth = read_auth(con, request.cookies.get(COOKIE))
             validate_csrf(auth, headers.csrf)
             if (auth.owner.id, auth.session_id) != (headers.auth.owner.id, headers.auth.session_id):
@@ -231,6 +236,8 @@ def revision_preview(
             owner = auth.owner.id
             current = events.get(con, owner, event_id)
             if current is None:
+                if raw.total_changes != changes:
+                    raise ValueError("Revision preview changed during the read")
                 raise ApiError(404, "NOT_FOUND", "Dividend event not found")
             check_version(current.record.revision_no, version)
             if body.revision_id != current.record.revision_id:
@@ -299,7 +306,7 @@ def revision_preview(
                 start = ids.index(body.after_account_id) + 1
             selected = checked[start : start + body.limit]
             next_id = selected[-1].account_id if start + body.limit < len(checked) else None
-            return models.PreviewPage.model_validate(
+            answer = models.PreviewPage.model_validate(
                 {
                     **common,
                     "items": selected,
@@ -307,6 +314,9 @@ def revision_preview(
                     "next_after_account_id": next_id,
                 }
             )
+            if raw.total_changes != changes:
+                raise ValueError("Revision preview changed during the read")
+            return answer
     except (
         ValueError,
         TypeError,
