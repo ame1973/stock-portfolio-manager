@@ -1,13 +1,15 @@
 """Protected event decisions without granting present economic use."""
 
+import sqlite3
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Request, Response
 from pydantic_core import PydanticSerializationError
 from sqlalchemy import Connection, RowMapping, text
+from sqlalchemy.exc import SQLAlchemyError
 
 import spm_api.dividend_candidate_service as candidates
 import spm_api.dividend_event_models as models
@@ -1012,6 +1014,106 @@ def list_events(
     except events.EventError:
         raise _unavailable() from None
     except (ValueError, TypeError, KeyError, OverflowError, PydanticSerializationError):
+        raise _unavailable() from None
+
+
+@router.get("/timeline", operation_id="list_dividend_event_timeline")
+def timeline(
+    request: Request,
+    auth: AuthDep,
+    page: PageDep,
+    date_basis: Literal["EX_DATE", "PAY_DATE"],
+    security_id: UUID | None = None,
+    workflow_status: events.ReviewStatus | None = None,
+    from_date: IsoDate | None = None,
+    to_date: IsoDate | None = None,
+) -> Page[models.DividendEventRecord]:
+    """Page retained event dates, not a complete calendar or a financial grant."""
+    validate_date_page(page, from_date, to_date)
+    try:
+        with unit_of_work(request.app.state.engine) as con:
+            raw = con.connection.driver_connection
+            if type(raw) is not sqlite3.Connection:
+                raise ValueError("Unsupported event timeline connection")
+            changes = raw.total_changes
+            if security_id is not None:
+                security_row(con, str(security_id))
+            rows = (
+                con.execute(
+                    text(r"""
+                        SELECT * FROM (
+                            SELECT e.id,e.security_id,e.current_revision_id,e.version,
+                              e.workflow_status,r.id AS revision_id,r.ex_date,r.pay_date,
+                              s.id AS joined_security_id,
+                              CASE WHEN :basis='EX_DATE' THEN r.ex_date ELSE r.pay_date END
+                                AS timeline_date
+                            FROM dividend_events e
+                            LEFT JOIN dividend_event_controls c ON c.event_id=e.id
+                            LEFT JOIN dividend_event_revisions r ON r.id=e.current_revision_id
+                            LEFT JOIN securities s ON s.id=e.security_id
+                            WHERE (c.owner_id=:owner OR EXISTS(
+                                SELECT 1 FROM dividend_event_revisions previous
+                                JOIN audit_events a ON a.entity_id=previous.id
+                                WHERE previous.event_id=e.id AND a.owner_id=:owner
+                                  AND a.entity_type='dividend_event_revision'
+                                  AND a.action='DIVIDEND_EVENT_REVISED'))
+                              AND (:security IS NULL OR e.security_id=:security)
+                              AND (:status IS NULL OR e.workflow_status=:status)
+                              AND (e.id LIKE :search ESCAPE '\'
+                                OR s.display_ticker LIKE :search ESCAPE '\'
+                                OR s.name LIKE :search ESCAPE '\')
+                        )
+                        WHERE timeline_date IS NOT NULL
+                          AND (:from_date IS NULL OR timeline_date>=:from_date)
+                          AND (:to_date IS NULL OR timeline_date<=:to_date)
+                          AND (:cursor_value IS NULL
+                            OR (timeline_date,id)<(:cursor_value,:cursor_id))
+                        ORDER BY timeline_date DESC,id DESC LIMIT :limit
+                    """),
+                    {
+                        **page.params(),
+                        "basis": date_basis,
+                        "owner": str(auth.owner.id),
+                        "security": str(security_id) if security_id is not None else None,
+                        "status": workflow_status,
+                        "from_date": from_date,
+                        "to_date": to_date,
+                    },
+                )
+                .mappings()
+                .all()
+            )
+
+            def convert(row: RowMapping) -> models.DividendEventRecord:
+                try:
+                    record = _current_row(con, auth.owner.id, row)
+                except ApiError as error:
+                    if error.status != 404:
+                        raise
+                    raise ValueError("Inconsistent selected event") from None
+                selected = record.ex_date if date_basis == "EX_DATE" else record.pay_date
+                if selected is None or selected != row["timeline_date"]:
+                    raise ValueError("Inconsistent selected timeline date")
+                return record
+
+            # The extra row determines whether the continuation cursor is offered.
+            checked = {row["id"]: convert(row) for row in rows}
+            if len(checked) != len(rows):
+                raise ValueError("Duplicate selected event")
+            result = paginate(rows, page, "timeline_date", lambda row: checked[row["id"]])
+            if raw.total_changes != changes:
+                raise ValueError("Event timeline changed during the read")
+            return result
+    except (
+        events.EventError,
+        ValueError,
+        TypeError,
+        AttributeError,
+        KeyError,
+        OverflowError,
+        SQLAlchemyError,
+        PydanticSerializationError,
+    ):
         raise _unavailable() from None
 
 

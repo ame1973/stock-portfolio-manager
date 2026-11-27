@@ -345,12 +345,19 @@ acceptance without writes.
 
 ## Protected event-decision read API
 
-Authenticated owners can read retained managed decisions through three private,
+Authenticated owners can read retained managed decisions through four private,
 `Cache-Control: no-store` endpoints:
 
 - `GET /api/v1/dividends/events` lists current owned events with optional security,
   workflow-status and inclusive ex-date filters, literal search and bounded keyset
   pagination. Distinct events with the same ex-date remain distinct.
+- `GET /api/v1/dividends/events/timeline` requires `date_basis=EX_DATE` or `PAY_DATE`
+  and pages by that retained date and event ID, descending. It supports inclusive date
+  bounds, security, workflow status and literal search. Missing selected dates are
+  omitted, not estimated or treated as zero; an empty page is not complete history.
+  Each selected event and the extra cursor row are verified, and SQLite-counted row
+  changes on the same connection during the read, even if rolled back, fail closed.
+  Pages use separate WAL snapshots; restart pagination whenever filters change.
 - `GET /api/v1/dividends/events/{event_id}` returns the current physical revision
   and an event-version ETag.
 - `GET /api/v1/dividends/events/{event_id}/revisions` lists the complete retained
