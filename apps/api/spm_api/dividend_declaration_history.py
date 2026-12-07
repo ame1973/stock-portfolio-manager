@@ -70,6 +70,32 @@ def _payload(record: DeclarationReview) -> dict[str, Any]:
     }
 
 
+def _source_times(con: Connection, owner: UUID, observation_id: UUID) -> tuple[datetime, datetime]:
+    """Read recorded source and owner-sighting times, not proof of actual ownership."""
+    sightings = con.execute(
+        text("""
+        SELECT observation.retrieved_at,run.finished_at
+        FROM dividend_observations observation
+        JOIN provider_observation_sightings sight
+          ON sight.dividend_observation_id=observation.id
+        JOIN provider_runs run ON run.id=sight.run_id
+        WHERE observation.id=:id AND observation.provenance_version=1
+          AND run.owner_id=:owner AND run.provenance_version=1
+          AND run.operation='DIVIDENDS' AND run.status='OK_WITH_DATA'
+          AND run.security_id=observation.security_id
+          AND run.provider_id=observation.provider_id
+          AND run.origin_group=observation.origin_group
+    """),
+        {"id": str(observation_id), "owner": str(owner)},
+    ).all()
+    if not sightings:
+        raise ValueError("Missing owner source sighting")
+    return (
+        eligibility._timestamp(sightings[0].retrieved_at),
+        min(eligibility._timestamp(item.finished_at) for item in sightings),
+    )
+
+
 def read(
     con: Connection,
     owner: UUID,
@@ -181,28 +207,7 @@ def read(
                     source = observations.owned_original_dividend(con, owner, pin.observation_id)
                     if not isinstance(source, DividendObservation):
                         raise ValueError("Missing original declaration source")
-                    sightings = con.execute(
-                        text("""
-                        SELECT observation.retrieved_at,run.finished_at
-                        FROM dividend_observations observation
-                        JOIN provider_observation_sightings sight
-                          ON sight.dividend_observation_id=observation.id
-                        JOIN provider_runs run ON run.id=sight.run_id
-                        WHERE observation.id=:id AND observation.provenance_version=1
-                          AND run.owner_id=:owner AND run.provenance_version=1
-                          AND run.operation='DIVIDENDS' AND run.status='OK_WITH_DATA'
-                          AND run.security_id=observation.security_id
-                          AND run.provider_id=observation.provider_id
-                          AND run.origin_group=observation.origin_group
-                    """),
-                        {"id": str(pin.observation_id), "owner": str(owner)},
-                    ).all()
-                    if not sightings:
-                        raise ValueError("Missing owner source sighting")
-                    retrieved_at = eligibility._timestamp(sightings[0].retrieved_at)
-                    first_seen_at = min(
-                        eligibility._timestamp(item.finished_at) for item in sightings
-                    )
+                    retrieved_at, first_seen_at = _source_times(con, owner, pin.observation_id)
                     sources[pin.observation_id] = (source, retrieved_at, first_seen_at)
                 source, retrieved_at, first_seen_at = sources[pin.observation_id]
                 if (

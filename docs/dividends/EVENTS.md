@@ -391,7 +391,7 @@ complete source history. The comparison never infers declaration kind from dates
 workflow status, adjustment basis or provider identity, and it establishes neither
 source association nor authenticated owner, document, eligibility, income or payment.
 The pure core does not access the database or network or store a decision. The
-protected preview below wraps it, but no persistent classification decision exists.
+protected preview below wraps it without saving a classification.
 Citation details and optional URLs remain private input; public responses
 withhold URL query strings and fragments. Run its isolated tests with
 `uv run pytest tests/test_dividend_declaration_assessment.py`.
@@ -406,7 +406,7 @@ complete, authenticates an owner or verifies an audit or source association. Thi
 validation does not install a review writer, persistence or calendar classification.
 Run `uv run pytest tests/test_dividend_declaration_history.py` for its isolated checks.
 
-### Inert declaration-review storage
+### Declaration-review storage and internal history
 
 The independent, additive `0032_declaration_reviews` migration adds one initially empty
 append-only table, bringing the schema to 71 business tables. It does not alter event,
@@ -443,12 +443,29 @@ Historical reads require no later revision, rejection or source sighting to beco
 current again and perform no writes. Run
 `uv run pytest tests/test_dividend_declaration_history_read.py` for synthetic checks.
 
-There is no supported declaration-review writer or protected history API yet; future
-writes must check original canonical input and audited history, current event/rejection
-and source scope, session/CSRF and idempotency in the same transaction. Historical
-replay must remain zero-write and must not grant new authority. Run
-`uv run pytest tests/test_dividend_declaration_review_migration.py` in an isolated
-synthetic database to check the storage guards.
+`dividend_declaration_review_writer.save` is an internal, nonfinancial writer. In an
+existing SQLite write unit of work, it requires the caller's explicit review identity,
+request identity, expected review head and reason; an empty selection also requires
+explicit confirmation. It checks the retained history, active owner, current physical
+revision, rejection state, source pins and recorded time ordering, then appends one
+audit and one replacement snapshot in a savepoint. Before returning, it rereads the
+history and current revision and rejects unexpected SQLite-counted same-connection
+row changes, including rolled-back changes. If a counted change occurs while the
+savepoint is beginning, releasing or rolling back, the entire outer transaction is
+aborted because the savepoint cannot safely isolate that boundary change. An exact
+internal replay checks the retained chain and performs no writes, even after a later
+revision or rejection; a changed intent or stale head is not a replay. These checks
+do not detect schema changes or other connections' writes, and do not establish
+ownership authentication, document authenticity, source association, current
+financial use, eligibility, income or payment.
+
+There is no protected declaration-review writer or history API yet. Any future HTTP
+write must recheck session/CSRF and idempotency together with current scope at the
+applicable transaction boundaries; internal owner and request IDs are not
+credentials. The browser preview does not call this writer or persist a classification.
+Run `uv run pytest tests/test_dividend_declaration_review_writer.py` and
+`uv run pytest tests/test_dividend_declaration_review_migration.py` in isolated
+synthetic databases to check the writer and storage guards.
 
 ## Protected declaration comparison preview
 
