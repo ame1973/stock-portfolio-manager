@@ -107,7 +107,7 @@ def test_upgrade_preserves_all_legacy_financial_data(old_engine: Engine) -> None
     assert before["dividend_receipts"] and before["cash_ledger_entries"] and before["audit_events"]
     upgrade_to(old_engine, HEAD)
     after = database_snapshot(old_engine)
-    assert schema_head() == HEAD
+    assert schema_head() == "0032_declaration_reviews"
     assert set(after) == set(before) | {OPERATIONS, ACCOUNTS, PORTFOLIOS, COMPLETIONS}
     assert all(after[name] == [] for name in (OPERATIONS, ACCOUNTS, PORTFOLIOS, COMPLETIONS))
     for name, rows in before.items():
@@ -276,7 +276,7 @@ def test_manifest_upgrade_serializes_with_a_competing_owner_write(old_engine: En
 async def test_pending_operation_cannot_commit_even_after_nested_savepoint_release(
     client: httpx.AsyncClient, engine: Engine, graph: dict[str, Any]
 ) -> None:
-    assert schema_head() == HEAD
+    assert schema_head() == "0032_declaration_reviews"
     book = await prepare(client, engine, graph)
     before = database_snapshot(engine)
     with pytest.raises(IntegrityError), unit_of_work(engine, write=True) as con:
@@ -376,7 +376,7 @@ async def test_sql_shape_completion_on_an_empty_scope_does_not_authorize_finance
     late_duplicate_audit: bool,
     late_account_after: bool,
 ) -> None:
-    assert schema_head() == HEAD
+    assert schema_head() == "0032_declaration_reviews"
     book = await prepare(client, engine, graph, holdings=False)
     previous = book["event"]
     op = operation(book)
@@ -483,7 +483,7 @@ async def test_sql_shape_completion_on_an_empty_scope_does_not_authorize_finance
 async def test_completion_rejects_a_missing_owned_account_and_rolls_back_head(
     client: httpx.AsyncClient, engine: Engine, graph: dict[str, Any]
 ) -> None:
-    assert schema_head() == HEAD
+    assert schema_head() == "0032_declaration_reviews"
     book = await prepare(client, engine, graph, holdings=False)
     previous = book["event"]
     op = operation(book)
@@ -1171,7 +1171,7 @@ async def test_pending_manifest_never_relaxes_existing_sql_publication_fences(
 async def test_recorded_projection_and_direct_receipt_still_block_publication(
     client: httpx.AsyncClient, engine: Engine, graph: dict[str, Any]
 ) -> None:
-    assert schema_head() == HEAD
+    assert schema_head() == "0032_declaration_reviews"
     book = await prepare(client, engine, graph)
     tax, fee = settings(engine, book, rate="0", fee="0")
     save(engine, book, intent(engine, book, tax, fee), uuid4())

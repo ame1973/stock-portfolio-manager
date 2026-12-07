@@ -42,7 +42,7 @@ def main() -> None:
     try:
         with unit_of_work(engine, write=True) as con:
             if con.exec_driver_sql("SELECT version_num FROM alembic_version").scalar_one() != (
-                "0031_dividend_rebuild"
+                "0032_declaration_reviews"
             ):
                 raise RuntimeError(ERROR)
             scope = (

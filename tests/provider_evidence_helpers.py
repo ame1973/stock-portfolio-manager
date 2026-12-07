@@ -18,7 +18,7 @@ def insert(con: Connection, table: str, values: dict[str, Any]) -> None:
 
 
 def seed_evidence(
-    con: Connection, owner: str, security: str, *, identifier: str = "obs"
+    con: Connection, owner: str, security: str, *, identifier: str = "obs", symbol: str = "SYNTH"
 ) -> dict[str, dict[str, Any]]:
     exchange = con.exec_driver_sql(
         "SELECT e.market,e.timezone FROM securities s JOIN exchanges e ON e.code=s.exchange_code "
@@ -30,7 +30,7 @@ def seed_evidence(
         "id": alias_id,
         "security_id": security,
         "provider_id": "yahoo",
-        "provider_symbol": "SYNTH",
+        "provider_symbol": symbol,
         "effective_from": "2000-01-01",
         "effective_to": None,
         "verified": True,
@@ -93,7 +93,7 @@ def seed_evidence(
         "requested_end": "2026-01-31",
         "response_sha256": digest("response"),
         "raw_sha256": digest("decoded payload"),
-        "source_url": "https://query1.finance.yahoo.com/v8/finance/chart/SYNTH",
+        "source_url": f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}",
         "parse_complete": 1,
         "duration_ms": 0,
         "attempted": 1,
@@ -102,7 +102,7 @@ def seed_evidence(
     normalized = {
         "provider_id": "yahoo",
         "security_id": security,
-        "provider_symbol": "SYNTH",
+        "provider_symbol": symbol,
         "provider_event_id": None,
         "evidence": None,
         "ex_date": "2026-01-08",
@@ -123,7 +123,7 @@ def seed_evidence(
         "provider_id": "yahoo",
         "origin_group": "YAHOO",
         "security_id": security,
-        "provider_symbol": "SYNTH",
+        "provider_symbol": symbol,
         "normalized_sha256": digest("terms"),
         "raw_sha256": run["raw_sha256"],
         "source_url": run["source_url"],

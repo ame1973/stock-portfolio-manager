@@ -34,7 +34,7 @@ for name, path in (
 origin = urlsplit(settings.public_origin)
 assert origin.scheme == "http" and origin.hostname == "127.0.0.1" and origin.port
 assert settings.public_origin == os.environ["SPM_E2E_BASE_URL"]
-assert schema_head() == "0031_dividend_rebuild"
+assert schema_head() == "0032_declaration_reviews"
 subprocess.run(["spm-manage", "migrate"], check=True)
 build = Path(__file__).resolve().parents[3] / "apps/web/dist"
 assert (build / "index.html").is_file()

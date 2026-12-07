@@ -406,6 +406,31 @@ complete, authenticates an owner or verifies an audit or source association. Thi
 validation does not install a review writer, persistence or calendar classification.
 Run `uv run pytest tests/test_dividend_declaration_history.py` for its isolated checks.
 
+### Inert declaration-review storage
+
+The independent, additive `0032_declaration_reviews` migration adds one initially empty
+append-only table, bringing the schema to 71 business tables. It does not alter event,
+projection, direct-receipt or financial publication guards, and does not backfill a
+classification. A row retains the complete cited-input snapshot, original-input hash,
+owner, physical event revision, predecessor, request and audit identities. The bounded
+JSON may contain private citation details and URLs; it is protected data, not a public
+response or browser cache.
+
+SQL rejects malformed JSON, duplicate object keys or citation IDs, invalid basic citation
+shapes, mismatched revision pins, missing or foreign v1 source sightings, malformed audit
+shapes, noncontiguous review sequences, backward times and writes against withdrawn or
+rejected current revisions. The SQL URL check is structural, not full URL validation.
+It cannot calculate the original-input or observation digest, authenticate the actor,
+verify the cited document, prove source-to-event association or validate the complete
+event/audit chain. A syntactically valid but false hash can still be inserted by a
+privileged SQL caller.
+There is no supported declaration-review reader or writer yet; future protected writes
+must check original canonical input and audited history, current event/rejection and
+source scope, session/CSRF and idempotency in the same transaction. Historical replay
+must remain zero-write and must not grant new authority. Run
+`uv run pytest tests/test_dividend_declaration_review_migration.py` in an isolated
+synthetic database to check the storage guards.
+
 ## Protected declaration comparison preview
 
 `POST /api/v1/dividends/events/{event_id}/declaration-preview` compares explicit cited
