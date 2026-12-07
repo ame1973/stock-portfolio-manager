@@ -292,6 +292,21 @@ requires a fresh successful read before selection. If the user later changes the
 observation or hash, previously entered data is retained for review rather than
 silently removed, and the server rejects a stale or mismatched basis.
 
+After at least two distinct valid source/hash pins are listed, the owner may
+explicitly open a source comparison. It sends only the selected security and pins
+to the protected suggestion endpoint; it does not change proposed terms, basis IDs
+or association reasons. The browser validates the exact selected identities,
+hashes, provider lineage, bounded ordered hint graph and review-only scope before
+display. It preserves unsupported `source_currency`, displays at most 25 hints per
+local page, and does not interpret a missing hint as a complete history. Source
+selection changes immediately close the result and abort an in-flight request;
+closing the panel also aborts it. The form-derived request, results and temporary
+header stay in component/request memory, not local/session storage, IndexedDB or
+query/mutation caches; the normal session and CSRF cookies still apply. Offline,
+loading and error states hide old results, and reconnecting rechecks the same
+explicit selection. The comparison is not a match, document verification,
+eligibility or payment.
+
 Old associations are displayed for explicit review and can be edited or removed. A stale or
 mismatched source/basis is rejected by the server; to dismiss after a basis has
 become stale, explicitly remove that reference. An empty match list requires its

@@ -57,6 +57,8 @@ const messages: Record<string, string> = {
   INVALID_SOURCE_SCHEDULE_SCOPE: "請核對所有證券的交易所市場與所選排程市場；不能用報價幣別推定。",
   SOURCE_SCHEDULE_CHANGE_REJECTED: "未能儲存來源排程；請核對時段、日期與已鎖定的首次回補，重新載入後再檢查。",
   SOURCE_EVIDENCE_UNAVAILABLE: "來源證據未通過完整性檢查；沒有顯示或修補不安全內容，請核對伺服器記錄與有效備份。",
+  SOURCE_SUGGESTION_SCOPE_CHANGED: "來源與所選證券或原始雜湊不符；請保留輸入並重新核對來源。",
+  SOURCE_SUGGESTIONS_UNAVAILABLE: "來源比較無法安全核對；請重新比較或檢查來源歷史及有效備份。",
   BASIS_ASSERTION_UNAVAILABLE: "基準聲明無法安全核對；請重新載入或檢查來源及有效備份。",
   BASIS_SOURCE_UNAVAILABLE: "原始來源無法安全核對；請保留輸入並檢查來源歷史及有效備份。",
   BASIS_SOURCE_CHANGED: "來源識別碼或雜湊已變更；請保留輸入並重新核對原始來源。",

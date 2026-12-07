@@ -41,6 +41,7 @@
     "test:e2e:reconciliation-direct": "node tests/e2e/credentials/check.mjs --reconciliation-direct",
     "test:e2e:evidence-filters": "node tests/e2e/credentials/check.mjs --evidence-filters",
     "test:e2e:timeline": "node tests/e2e/credentials/check.mjs --timeline",
+    "test:e2e:source-suggestions": "node tests/e2e/credentials/check.mjs --source-suggestions",
     "generate:contracts": "uv run python scripts/export_openapi.py && openapi-typescript packages/contracts/openapi.json -o packages/contracts/src/schema.d.ts",
     "check:contracts": "uv run python scripts/export_openapi.py --check && openapi-typescript packages/contracts/openapi.json -o packages/contracts/src/schema.d.ts --check"
   },

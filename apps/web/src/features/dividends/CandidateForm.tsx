@@ -14,6 +14,7 @@ import { ReferenceSelect } from "../settings/ReferenceSelect";
 import { useFormAction } from "../settings/data";
 import { CandidateBasisPicker } from "./CandidateBasisPicker";
 import { CandidateSourcePicker } from "./CandidateSourcePicker";
+import { CandidateSuggestions } from "./CandidateSuggestions";
 import { candidateReason, validCandidate } from "./candidate-validation";
 import { eventTypeLabels } from "./event-labels";
 import { eventTypes } from "./event-validation";
@@ -167,6 +168,7 @@ function CandidateForm({ onSaved, onCancel, observed }: Props & { observed?: Can
       {errors.matches?.root?.message && <p role="alert" className="text-sm text-danger">{errors.matches.root.message}</p>}
       <div><Button type="button" variant="outline" disabled={fields.length >= 100} onClick={() => append({ observation_id: "", source_sha256: "", basis_assertion_id: "", reason: "" })}>新增來源關聯</Button></div>
       <p className="text-sm text-secondary">目前列出 {fields.length} / 100 個關聯；不會自動加入來源。</p>
+      <CandidateSuggestions securityId={securityId} sources={matches.map(item => ({ observation_id: item.observation_id, source_sha256: item.source_sha256 }))} />
       {fields.length === 0 && <div><label className="flex min-h-11 items-start gap-3 text-sm leading-7"><input className="mt-2 shrink-0" type="checkbox" aria-invalid={!!errors.confirm_empty} aria-describedby={errors.confirm_empty ? `${confirmationId}-empty` : undefined} {...register("confirm_empty")} />我確認本次明確不列來源關聯；這不代表沒有來源。</label>
         {errors.confirm_empty && <p id={`${confirmationId}-empty`} role="alert" className="text-sm text-danger">{errors.confirm_empty.message}</p>}</div>}
     </section>
