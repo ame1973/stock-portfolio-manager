@@ -69,6 +69,27 @@ test("recorded date calendar reads actual private pages without financial claims
       await expect(panel.getByLabel("2026-11-01，本頁 1 筆")).toBeVisible();
       await panel.getByRole("button", { name: "上一頁時間線" }).click();
       await expect(panel.getByRole("listitem")).toHaveCount(25);
+      const exactDay = page.waitForResponse(response => {
+        const url = new URL(response.url()); return url.pathname === timelinePath && url.searchParams.get("date_basis") === "EX_DATE"
+          && url.searchParams.get("from_date") === "2026-11-01" && url.searchParams.get("to_date") === "2026-11-01";
+      });
+      const firstDay = panel.getByRole("button", { name: /^2026-11-01，/ });
+      const dayBox = await firstDay.boundingBox();
+      expect(dayBox?.height).toBeGreaterThanOrEqual(44); expect(dayBox?.width).toBeGreaterThanOrEqual(44);
+      await firstDay.focus(); await page.keyboard.press("Enter");
+      expect((await exactDay).headers()["cache-control"]).toBe("no-store");
+      await expect(panel.getByRole("listitem")).toHaveCount(1);
+      await expect(panel).toContainText("除淨日 2026-11-01");
+      await expect(firstDay).toBeFocused(); await expect(firstDay).toHaveAttribute("aria-pressed", "true");
+      await expect(panel.getByLabel("2026-11-02，本頁未查詢")).toBeVisible();
+      const monthAgain = page.waitForResponse(response => {
+        const url = new URL(response.url()); return url.pathname === timelinePath && url.searchParams.get("date_basis") === "EX_DATE"
+          && url.searchParams.get("from_date") === "2026-11-01" && url.searchParams.get("to_date") === "2026-11-30";
+      });
+      await page.keyboard.press("Enter");
+      expect((await monthAgain).headers()["cache-control"]).toBe("no-store");
+      await expect(panel.getByRole("listitem")).toHaveCount(25);
+      await expect(firstDay).toBeFocused(); await expect(firstDay).toHaveAttribute("aria-pressed", "false");
     }
     const selected = page.waitForResponse(response => {
       const url = new URL(response.url()); return url.pathname === timelinePath && url.searchParams.get("date_basis") === "PAY_DATE";
@@ -79,6 +100,16 @@ test("recorded date calendar reads actual private pages without financial claims
     await expect(panel.getByLabel("2026-11-18，本頁 1 筆")).toBeVisible();
     await expect(panel.getByRole("listitem")).toHaveCount(1);
     await expect(panel).toContainText("92233720368.54775807");
+    if (width === 360) {
+      const exactPayDay = page.waitForResponse(response => {
+        const url = new URL(response.url()); return url.pathname === timelinePath && url.searchParams.get("date_basis") === "PAY_DATE"
+          && url.searchParams.get("from_date") === "2026-11-18" && url.searchParams.get("to_date") === "2026-11-18";
+      });
+      await panel.getByRole("button", { name: "2026-11-18，本頁 1 筆" }).click();
+      expect((await exactPayDay).headers()["cache-control"]).toBe("no-store");
+      await expect(panel.getByRole("listitem")).toHaveCount(1);
+      await expect(panel.getByLabel("2026-11-03，本頁未查詢")).toBeVisible();
+    }
     await expect(panel).toContainText("不代表付款、收入或持倉資格");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const eventRead = page.waitForResponse(response => {

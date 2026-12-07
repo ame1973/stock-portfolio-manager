@@ -14,7 +14,7 @@ describe("recorded event calendar validation", () => {
     expect(monthBounds("1900-02")?.to).toBe("1900-02-28");
     expect(monthBounds("0001-01")?.offset).toBe(1);
     expect(monthBounds("9999-12")?.to).toBe("9999-12-31");
-    for (const invalid of ["", "0000-01", "2026-00", "2026-13", "26-11", "2026-1", "2026-02-01"]) expect(monthBounds(invalid)).toBeNull();
+    for (const invalid of ["", "0000-01", "2026-00", "2026-13", "26-11", "2026-1", "2026-02-01", "2026-02\n"]) expect(monthBounds(invalid)).toBeNull();
   });
 
   it("accepts only the selected recorded date, with an explicitly bounded cursor", () => {
@@ -36,6 +36,15 @@ describe("recorded event calendar validation", () => {
     { unexpected: "private detail" }, { next_cursor: "" },
   ])("rejects inconsistent selected records or pagination", change => {
     expect(() => checkedTimelinePage({ ...page, ...change }, "EX_DATE", "2026-11", 2)).toThrow(/無法安全核對/);
+  });
+
+  it("accepts only records and cursors within the explicitly selected day", () => {
+    expect(checkedTimelinePage({ items: [first], next_cursor: null }, "EX_DATE", "2026-11", 25, undefined, "2026-11-03").items).toEqual([first]);
+    expect(() => checkedTimelinePage({ items: [first], next_cursor: null }, "EX_DATE", "2026-11", 25, undefined, "2026-11-04")).toThrow(/無法安全核對/);
+    expect(() => checkedTimelinePage(page, "EX_DATE", "2026-11", 25, cursor("2026-11-04", first.id), "2026-11-03")).toThrow(/無法安全核對/);
+    for (const day of ["", "2026-11-31", "2026-12-03", "2026-11-03\n"]) {
+      expect(() => checkedTimelinePage(page, "EX_DATE", "2026-11", 25, undefined, day)).toThrow(/無法安全核對/);
+    }
   });
 
   it("rejects unknown pay dates, out-of-range cursors and repeated prior rows", () => {

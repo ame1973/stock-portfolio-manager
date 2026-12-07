@@ -17,15 +17,17 @@ function currentMonth() {
   return `${String(now.getFullYear()).padStart(4, "0")}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function TimelineMonth({ month, basis, disabled, onOpenEvent }: {
-  month: string; basis: DateBasis; disabled: boolean; onOpenEvent: (eventId: string) => void;
+function TimelineMonth({ month, basis, selectedDay, onSelectedDayChange, disabled, onOpenEvent }: {
+  month: string; basis: DateBasis; selectedDay: string | undefined; onSelectedDayChange: (day: string | undefined) => void;
+  disabled: boolean; onOpenEvent: (eventId: string) => void;
 }) {
   const bounds = monthBounds(month)!;
+  const from = selectedDay ?? bounds.from; const to = selectedDay ?? bounds.to;
   const page = usePageState();
   const load = useCallback(async (cursor: string | undefined, signal: AbortSignal) => checkedTimelinePage(checked(await api.GET(
-    "/api/v1/dividends/events/timeline", { params: { query: { date_basis: basis, from_date: bounds.from, to_date: bounds.to, cursor, limit } }, signal }
-  )), basis, month, limit, cursor), [basis, month, bounds.from, bounds.to]);
-  const result = usePrivatePage(`timeline:${basis}:${month}`, page.cursor, load);
+    "/api/v1/dividends/events/timeline", { params: { query: { date_basis: basis, from_date: from, to_date: to, cursor, limit } }, signal }
+  )), basis, month, limit, cursor, selectedDay), [basis, month, from, to, selectedDay]);
+  const result = usePrivatePage(`timeline:${basis}:${month}:${selectedDay ?? "all"}`, page.cursor, load);
   const ready = !!result.data && !result.isFetching && !result.isPaused && !result.isError;
   const error = result.error instanceof ApiRequestError ? result.error.message : result.error instanceof TypeError
     ? "網絡連線中斷，請檢查連線後重試。" : "股息時間線無法安全核對；請重新載入或檢查有效備份。";
@@ -43,20 +45,29 @@ function TimelineMonth({ month, basis, disabled, onOpenEvent }: {
     {result.isError && !result.isPaused && <div role="alert" className="grid gap-3 text-sm text-danger"><p>{error}</p>
       <div className="flex flex-wrap gap-3"><Button type="button" variant="outline" onClick={() => result.refetch()}>重試時間線</Button>
         {page.number > 1 && <Button type="button" variant="outline" onClick={() => page.reset()}>回到時間線第一頁</Button>}</div></div>}
-    {ready && result.data && <>
-      <table aria-label={`${month} 已記錄${label}`} className="w-full table-fixed border-collapse text-center text-sm">
+    {selectedDay && <p aria-live="polite" className="text-sm text-secondary">已選 {selectedDay}；再次選擇可返回整月，其他日期未查詢。</p>}
+    <div className="min-w-0 overflow-x-auto">
+      <table aria-label={`${month} 已記錄${label}`} className="w-full min-w-[320px] table-fixed border-collapse text-center text-sm">
         <caption className="sr-only">{month} 已記錄{label}；數字僅代表本頁。</caption>
         <thead><tr>{weekdays.map(day => <th key={day} scope="col" className="pb-2 font-medium"><span className="sr-only">星期</span>{day}</th>)}</tr></thead>
         <tbody>{Array.from({ length: weeks }, (_, week) => <tr key={week}>{weekdays.map((weekday, column) => {
           const day = week * 7 + column - bounds.offset + 1;
           if (day < 1 || day > bounds.days) return <td key={weekday} aria-hidden="true" className="border border-border bg-muted/30" />;
           const iso = `${month}-${String(day).padStart(2, "0")}`; const count = counts.get(iso) ?? 0;
-          return <td key={weekday} aria-label={`${iso}，本頁 ${count} 筆`} className="h-14 border border-border p-1 align-top sm:h-16">
-            <time dateTime={iso} className="block font-medium tabular-nums">{day}</time>
-            <span className="block text-xs text-secondary">{count ? `${count} 筆` : "—"}</span>
+          const covered = ready && (!selectedDay || selectedDay === iso);
+          const description = !ready ? "本頁數量尚未核對" : covered ? `本頁 ${count} 筆` : "本頁未查詢";
+          return <td key={weekday} className="border border-border p-0 align-top">
+            <Button type="button" variant="outline" aria-label={`${iso}，${description}`} aria-pressed={selectedDay === iso}
+              className={`h-14 w-full flex-col gap-0 rounded-none border-0 p-1 font-normal focus-visible:outline-offset-[-2px] sm:h-16 ${selectedDay === iso ? "bg-primary text-primary-foreground hover:bg-primary" : ""}`}
+              onClick={() => { page.reset(); onSelectedDayChange(selectedDay === iso ? undefined : iso); }}>
+              <time dateTime={iso} className="font-medium tabular-nums">{day}</time>
+              <span className="text-xs">{covered ? (count ? `${count} 筆` : "—") : "…"}</span>
+            </Button>
           </td>;
         })}</tr>)}</tbody>
       </table>
+    </div>
+    {ready && result.data && <>
       {result.data.items.length === 0 ? <p className="text-sm text-secondary">此頁沒有已記錄的事件日期；不代表該月份沒有事件。</p>
         : <ul aria-label="本頁時間線事件" className="divide-y divide-border">{result.data.items.map(item => <li key={item.id} className="grid min-w-0 gap-2 py-4 text-sm leading-7">
           <div className="flex flex-wrap items-start justify-between gap-2"><p><time dateTime={timelineDay(item, basis)}>{label} {timelineDay(item, basis)}</time>；{eventTypeLabels[item.event_type]}</p>
@@ -77,16 +88,17 @@ export function DividendTimeline({ onOpenEvent, disabled = false, refresh = 0 }:
 }) {
   const [month, setMonth] = useState(currentMonth);
   const [basis, setBasis] = useState<DateBasis>("EX_DATE");
+  const [selectedDay, setSelectedDay] = useState<string | undefined>();
   const valid = !!monthBounds(month);
   return <section aria-label="股息時間線" className="grid min-w-0 gap-4 rounded-lg border border-border bg-surface p-4">
     <h2 className="text-lg font-semibold">股息時間線</h2>
-    <p className="text-sm leading-7 text-secondary">只顯示已記錄日期；未知日期不列入。每頁獨立讀取，日曆數字只計本頁，歷史完整性未驗證。事件不代表付款、收入或持倉資格；目前未區分已宣告與估算。</p>
+    <p className="text-sm leading-7 text-secondary">只顯示已記錄日期；未知日期不列入。每頁獨立讀取，日曆數字只計本頁，歷史完整性未驗證。選擇日期可查看當日，重按可返回整月。事件不代表付款、收入或持倉資格；目前未區分已宣告與估算。</p>
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="時間線月份" type="month" min="0001-01" max="9999-12" value={month} onChange={event => setMonth(event.target.value)} error={valid ? undefined : "請選擇有效月份（0001-01 至 9999-12）。"} />
-      <SelectField label="時間線日期依據" value={basis} onChange={event => setBasis(event.target.value as DateBasis)}>
+      <Field label="時間線月份" type="month" min="0001-01" max="9999-12" value={month} onChange={event => { setMonth(event.target.value); setSelectedDay(undefined); }} error={valid ? undefined : "請選擇有效月份（0001-01 至 9999-12）。"} />
+      <SelectField label="時間線日期依據" value={basis} onChange={event => { setBasis(event.target.value as DateBasis); setSelectedDay(undefined); }}>
         <option value="EX_DATE">除淨日</option><option value="PAY_DATE">付款日</option>
       </SelectField>
     </div>
-    {valid && <TimelineMonth key={`${basis}:${month}:${refresh}`} month={month} basis={basis} disabled={disabled} onOpenEvent={onOpenEvent} />}
+    {valid && <TimelineMonth key={`${basis}:${month}:${refresh}`} month={month} basis={basis} selectedDay={selectedDay} onSelectedDayChange={setSelectedDay} disabled={disabled} onOpenEvent={onOpenEvent} />}
   </section>;
 }

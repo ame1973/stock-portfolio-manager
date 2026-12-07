@@ -46,12 +46,18 @@ describe("calendar within the event workspace", () => {
     const { get } = mount();
     fireEvent.click(screen.getByRole("button", { name: "查看股息時間線" }));
     await screen.findByRole("button", { name: "查看此時間線事件" });
-    const timelineCalls = () => (get.mock.calls as unknown as [string, unknown][]).filter(([name]) => name === path).length;
-    const calls = timelineCalls();
+    fireEvent.click(screen.getByRole("button", { name: "2026-11-03，本頁 1 筆" }));
+    await screen.findByLabelText("2026-11-04，本頁未查詢");
+    const timelineCalls = () => (get.mock.calls as unknown as [string, unknown][]).filter(([name]) => name === path);
+    const calls = timelineCalls().length;
     fireEvent.click(screen.getByRole("button", { name: "新增人工股息事件" }));
     const dialog = await screen.findByRole("dialog", { name: "新增人工股息事件" });
     fireEvent.click(within(dialog).getByRole("button", { name: "關閉編輯" }));
-    await waitFor(() => expect(timelineCalls()).toBeGreaterThan(calls));
-    expect(await screen.findByRole("table", { name: "2026-11 已記錄除淨日" })).toBeVisible();
+    await waitFor(() => expect(timelineCalls().length).toBeGreaterThan(calls));
+    expect(await screen.findByText(/已選 2026-11-03/)).toBeVisible();
+    expect(timelineCalls().at(-1)).toEqual([path, expect.objectContaining({ params: { query: expect.objectContaining({
+      from_date: "2026-11-03", to_date: "2026-11-03", cursor: undefined,
+    }) } })]);
+    expect(screen.getByRole("table", { name: "2026-11 已記錄除淨日" })).toBeVisible();
   });
 });

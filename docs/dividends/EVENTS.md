@@ -100,12 +100,17 @@ to this page; corporate actions remain reachable from the transaction page.
 ### Browse recorded event dates
 
 Choose **View dividend timeline** to open a month calendar and its event list. Select
-an `EX_DATE` or `PAY_DATE` basis and a month; changing either restarts pagination.
-The calendar counts only the currently loaded page, not the whole month, and the
-next-page control is enabled only when a continuation is returned. Each page is an
-independent read and concurrent changes can move records between pages. A missing
-selected date is omitted, not estimated or converted to zero; an empty page does not
-prove an empty or complete month.
+an `EX_DATE` or `PAY_DATE` basis and a month. Choose a calendar day to request that
+exact date across the server's paginated results; choose it again to return to the
+whole month. A day absent from the current page can still be selected. While a day is
+selected, other dates are marked unqueried, not zero. Changing the day, month or basis
+restarts pagination and cancels the previous read; closing an editor refreshes the
+selected day. Calendar counts cover only the currently loaded page, not the whole day
+or month, and the next-page control is enabled only when a continuation is returned.
+Each page is an independent read and concurrent changes can move records between
+pages. A missing selected date is omitted, not estimated or converted to zero; an
+empty page does not prove an empty or complete day or month. On narrow screens, the
+calendar can scroll horizontally to keep date buttons usable by touch.
 
 The displayed values are retained event decisions, not proof of a declaration,
 verified documents, holdings, eligibility, income or payment. The current event

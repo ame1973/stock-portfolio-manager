@@ -41,6 +41,69 @@ describe("recorded dividend calendar", () => {
     expect(localStorage.length + sessionStorage.length).toBe(0);
   });
 
+  it("selects an exact day without inferring other days are empty and preserves focus", async () => {
+    vi.setSystemTime(new Date("2026-11-10T12:00:00"));
+    const { get } = mount();
+    await screen.findByText("SYN / NASDAQ");
+    const day = screen.getByRole("button", { name: "2026-11-03，本頁 1 筆" });
+    day.focus(); fireEvent.click(day);
+    expect(day).toHaveFocus(); expect(day).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(get).toHaveBeenCalledWith(path, expect.objectContaining({ params: { query: expect.objectContaining({
+      date_basis: "EX_DATE", from_date: "2026-11-03", to_date: "2026-11-03", cursor: undefined,
+    }) } })));
+    expect(await screen.findByLabelText("2026-11-04，本頁未查詢")).toBeVisible();
+    expect(screen.getByText(/已選 2026-11-03/)).toBeVisible();
+    fireEvent.click(day);
+    await waitFor(() => expect(get).toHaveBeenLastCalledWith(path, expect.objectContaining({ params: { query: expect.objectContaining({
+      from_date: "2026-11-01", to_date: "2026-11-30", cursor: undefined,
+    }) } })));
+    expect(day).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("aborts an obsolete day read and hides its page while selecting another day", async () => {
+    vi.setSystemTime(new Date("2026-11-10T12:00:00"));
+    const { get } = mount(); await screen.findByText("SYN / NASDAQ");
+    let signal: AbortSignal | undefined;
+    let finish: ((value: ReturnType<typeof reply<{ items: (typeof recorded)[]; next_cursor: null }>>) => void) | undefined;
+    get.mockImplementation(async (request, options) => {
+      if (request !== path) return reply({ id: recorded.security_id, display_ticker: "SYN", exchange_code: "NASDAQ" });
+      const input = options as { signal: AbortSignal; params: { query: { from_date: string } } };
+      if (input.params.query.from_date === "2026-11-03") return new Promise(resolve => { signal = input.signal; finish = resolve; });
+      return reply({ items: [], next_cursor: null });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "2026-11-03，本頁 1 筆" }));
+    await waitFor(() => expect(signal).toBeDefined());
+    expect(screen.queryByText("SYN / NASDAQ")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "2026-11-04，本頁數量尚未核對" }));
+    expect(signal?.aborted).toBe(true);
+    expect(await screen.findByText(/此頁沒有已記錄的事件日期/)).toBeVisible();
+    await act(async () => { finish?.(reply({ items: [recorded], next_cursor: null })); });
+    expect(screen.queryByText("SYN / NASDAQ")).not.toBeInTheDocument();
+    expect(get).toHaveBeenLastCalledWith(path, expect.objectContaining({ params: { query: expect.objectContaining({
+      from_date: "2026-11-04", to_date: "2026-11-04", cursor: undefined,
+    }) } }));
+  });
+
+  it("clears the selected day when the date basis or month changes", async () => {
+    vi.setSystemTime(new Date("2026-11-10T12:00:00"));
+    const { get } = mount(); await screen.findByText("SYN / NASDAQ");
+    fireEvent.click(screen.getByRole("button", { name: "2026-11-03，本頁 1 筆" }));
+    await screen.findByLabelText("2026-11-04，本頁未查詢");
+    fireEvent.change(screen.getByLabelText("時間線日期依據"), { target: { value: "PAY_DATE" } });
+    expect(await screen.findByLabelText("2026-11-18，本頁 1 筆")).toBeVisible();
+    expect(screen.queryByText(/已選 2026-11-03/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "2026-11-18，本頁 1 筆" }));
+    await screen.findByLabelText("2026-11-03，本頁未查詢");
+    get.mockImplementation(async request => request === path ? reply({ items: [], next_cursor: null })
+      : reply({ id: recorded.security_id, display_ticker: "SYN", exchange_code: "NASDAQ" }));
+    fireEvent.change(screen.getByLabelText("時間線月份"), { target: { value: "2026-12" } });
+    expect(await screen.findByText(/此頁沒有已記錄的事件日期/)).toBeVisible();
+    expect(screen.queryByText(/已選 2026-11-18/)).not.toBeInTheDocument();
+    expect(get).toHaveBeenLastCalledWith(path, expect.objectContaining({ params: { query: expect.objectContaining({
+      date_basis: "PAY_DATE", from_date: "2026-12-01", to_date: "2026-12-31", cursor: undefined,
+    }) } }));
+  });
+
   it("switches basis and month, hides the old page, and aborts superseded reads", async () => {
     vi.setSystemTime(new Date("2026-11-10T12:00:00"));
     const { get } = mount();
@@ -94,6 +157,52 @@ describe("recorded dividend calendar", () => {
     fireEvent.change(screen.getByLabelText("時間線日期依據"), { target: { value: "PAY_DATE" } });
     expect(await screen.findByText(/第 1 頁/)).toBeVisible();
     expect(get).toHaveBeenLastCalledWith(path, expect.objectContaining({ params: { query: expect.objectContaining({ date_basis: "PAY_DATE", cursor: undefined }) } }));
+  });
+
+  it("restarts pagination when selecting a day from a later page", async () => {
+    vi.setSystemTime(new Date("2026-11-10T12:00:00"));
+    const many = Array.from({ length: 25 }, (_, index) => ({ ...recorded,
+      id: `a1111111-1111-4111-8111-${String(25 - index).padStart(12, "0")}`,
+      current_revision_id: `b2222222-2222-4222-8222-${String(25 - index).padStart(12, "0")}` }));
+    const first = { items: many, next_cursor: cursor(recorded.ex_date, many.at(-1)!.id) };
+    const { get } = mount(first); await screen.findByText(/第 1 頁/);
+    get.mockImplementation(async (request, options) => {
+      if (request !== path) return reply({ id: recorded.security_id, display_ticker: "SYN", exchange_code: "NASDAQ" });
+      const query = (options as { params: { query: { cursor?: string; from_date: string } } }).params.query;
+      if (query.cursor) return reply({ items: [], next_cursor: null });
+      return reply(query.from_date === "2026-11-03" ? { items: [recorded], next_cursor: null } : first);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "下一頁時間線" }));
+    expect(await screen.findByText(/第 2 頁/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "2026-11-03，本頁 0 筆" }));
+    expect(await screen.findByText(/第 1 頁/)).toBeVisible();
+    expect(get).toHaveBeenCalledWith(path, expect.objectContaining({ params: { query: expect.objectContaining({
+      from_date: "2026-11-03", to_date: "2026-11-03", cursor: undefined,
+    }) } }));
+  });
+
+  it("keeps a selected day bounded across server continuation pages", async () => {
+    vi.setSystemTime(new Date("2026-11-10T12:00:00"));
+    const many = Array.from({ length: 25 }, (_, index) => ({ ...recorded,
+      id: `a1111111-1111-4111-8111-${String(25 - index).padStart(12, "0")}`,
+      current_revision_id: `b2222222-2222-4222-8222-${String(25 - index).padStart(12, "0")}` }));
+    const nextCursor = cursor(recorded.ex_date, many.at(-1)!.id);
+    const first = { items: many, next_cursor: nextCursor };
+    const last = { ...recorded, id: "a1111111-1111-4111-8111-000000000000", current_revision_id: "b2222222-2222-4222-8222-000000000000" };
+    const { get } = mount(first); await screen.findByText(/第 1 頁/);
+    get.mockImplementation(async (request, options) => {
+      if (request !== path) return reply({ id: recorded.security_id, display_ticker: "SYN", exchange_code: "NASDAQ" });
+      const query = (options as { params: { query: { cursor?: string } } }).params.query;
+      return reply(query.cursor ? { items: [last], next_cursor: null } : first);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "2026-11-03，本頁 25 筆" }));
+    await screen.findByLabelText("2026-11-04，本頁未查詢");
+    fireEvent.click(screen.getByRole("button", { name: "下一頁時間線" }));
+    expect(await screen.findByText(/第 2 頁/)).toBeVisible();
+    expect(screen.getByLabelText("2026-11-03，本頁 1 筆")).toBeVisible();
+    expect(get).toHaveBeenCalledWith(path, expect.objectContaining({ params: { query: expect.objectContaining({
+      from_date: "2026-11-03", to_date: "2026-11-03", cursor: nextCursor,
+    }) } }));
   });
 
   it("can return to the first page after an invalid continuation", async () => {

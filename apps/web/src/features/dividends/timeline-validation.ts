@@ -32,21 +32,22 @@ function cursorPair(value: string): [string, string] | null {
   } catch { return null; }
 }
 
-export function checkedTimelinePage(value: unknown, basis: DateBasis, month: string, limit = 25, cursor?: string): Page {
+export function checkedTimelinePage(value: unknown, basis: DateBasis, month: string, limit = 25, cursor?: string, selectedDay?: string): Page {
   try {
     const bounds = monthBounds(month);
     if (!bounds || !["EX_DATE", "PAY_DATE"].includes(basis) || !Number.isInteger(limit) || limit < 1 || limit > 100
-      || !envelope.safeParse(value).success) throw new Error();
+      || !envelope.safeParse(value).success || (selectedDay !== undefined && (!date.safeParse(selectedDay).success || selectedDay.slice(0, 7) !== month))) throw new Error();
+    const from = selectedDay ?? bounds.from; const to = selectedDay ?? bounds.to;
     const page = value as Page;
     if (page.items.length > limit || (page.next_cursor !== null && page.items.length !== limit)) throw new Error();
     let previous = cursor === undefined ? null : cursorPair(cursor);
-    if (cursor !== undefined && (!previous || previous[0] < bounds.from || previous[0] > bounds.to)) throw new Error();
+    if (cursor !== undefined && (!previous || previous[0] < from || previous[0] > to)) throw new Error();
     const ids = new Set<string>(); const revisions = new Set<string>();
     for (const item of page.items) {
       if (!validEstimateEvent(item) || !display.safeParse(item).success) throw new Error();
       const day = basis === "EX_DATE" ? item.ex_date : item.pay_date;
       const id = item.id.toLowerCase(); const revision = item.current_revision_id.toLowerCase();
-      if (!day || day < bounds.from || day > bounds.to || ids.has(id) || revisions.has(revision)
+      if (!day || day < from || day > to || ids.has(id) || revisions.has(revision)
         || (previous !== null && (day > previous[0] || (day === previous[0] && id >= previous[1])))) throw new Error();
       ids.add(id); revisions.add(revision); previous = [day, id];
     }
