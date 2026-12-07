@@ -128,6 +128,10 @@ def test_executable_openapi_is_generated_and_matches_implemented_baseline() -> N
             "post",
         ): "preview_dividend_declaration",
         (
+            "/api/v1/dividends/events/{event_id}/declaration-reviews",
+            "get",
+        ): "get_recorded_dividend_declaration_review",
+        (
             "/api/v1/dividends/events/{event_id}/accounts/{account_id}/reconciliation",
             "get",
         ): "get_recorded_dividend_reconciliation",
@@ -417,6 +421,43 @@ def test_declaration_preview_contract_requires_pins_and_unverified_scope() -> No
         ("payment_scope", "NOT_ESTABLISHED"),
     ):
         assert result["properties"][name]["const"] == expected
+
+
+def test_recorded_declaration_review_contract_is_private_and_version_scoped() -> None:
+    spec = create_app().openapi()
+    path = "/api/v1/dividends/events/{event_id}/declaration-reviews"
+    operation = spec["paths"][path]["get"]
+    assert operation["operationId"] == "get_recorded_dividend_declaration_review"
+    assert operation["security"] == [{"cookieAuth": []}]
+    assert "Recorded dividend declaration reviews" in operation["tags"]
+    assert "Hypothetical dividend revision preview" not in operation["tags"]
+    parameters = {item["name"]: item for item in operation["parameters"]}
+    assert parameters["revision_id"]["required"] and parameters["revision_no"]["required"]
+    assert parameters["revision_no"]["schema"]["maximum"] == 2_147_483_647
+    selector = parameters["review_no"]["schema"]["anyOf"][0]
+    assert selector["type"] == "string" and selector["maxLength"] == 19
+    assert selector["pattern"] == r"^[1-9][0-9]{0,18}$"
+    schemas = spec["components"]["schemas"]
+    selection, review = (
+        schemas[name] for name in ("RecordedDeclarationSelection", "RecordedDeclarationReview")
+    )
+    assert selection["additionalProperties"] is review["additionalProperties"] is False
+    assert set(selection["required"]) == set(selection["properties"])
+    assert set(review["required"]) == set(review["properties"])
+    assert selection["properties"]["head_no"]["type"] == "string"
+    assert review["properties"]["review_no"]["type"] == "string"
+    assert review["properties"]["review_no"]["pattern"] == r"^[1-9][0-9]{0,18}$"
+    for name, expected in (
+        ("scope", "OWNER_RECORDED_DECLARATION_REVIEWS_ONLY"),
+        ("history_completeness", "UNVERIFIED"),
+        ("historical_authentication_scope", "NOT_ESTABLISHED"),
+        ("current_use_scope", "NOT_ESTABLISHED"),
+        ("source_link_scope", "NOT_ESTABLISHED"),
+        ("document_verification", "NOT_ESTABLISHED"),
+        ("eligibility_scope", "NOT_ESTABLISHED"),
+        ("payment_scope", "NOT_ESTABLISHED"),
+    ):
+        assert selection["properties"][name]["const"] == expected
 
 
 def test_recorded_reconciliation_contract_preserves_exact_unverified_values() -> None:

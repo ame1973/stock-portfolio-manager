@@ -12362,6 +12362,174 @@
         "title": "ReceiptVoided",
         "type": "object"
       },
+      "RecordedDeclarationReview": {
+        "additionalProperties": false,
+        "description": "A recorded selected interpretation, not proof of a document or payment.",
+        "properties": {
+          "assessment": {
+            "$ref": "#/components/schemas/DeclarationPreviewResult"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "previous_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Id"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 10,
+            "pattern": "^[^\\x00]+$",
+            "title": "Reason",
+            "type": "string"
+          },
+          "review_no": {
+            "maxLength": 19,
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "title": "Review No",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "review_no",
+          "previous_id",
+          "reason",
+          "created_at",
+          "assessment"
+        ],
+        "title": "RecordedDeclarationReview",
+        "type": "object"
+      },
+      "RecordedDeclarationSelection": {
+        "additionalProperties": false,
+        "description": "One selected retained review and its observed revision-scoped head.",
+        "properties": {
+          "current_use_scope": {
+            "const": "NOT_ESTABLISHED",
+            "title": "Current Use Scope",
+            "type": "string"
+          },
+          "document_verification": {
+            "const": "NOT_ESTABLISHED",
+            "title": "Document Verification",
+            "type": "string"
+          },
+          "eligibility_scope": {
+            "const": "NOT_ESTABLISHED",
+            "title": "Eligibility Scope",
+            "type": "string"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "head_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Id"
+          },
+          "head_no": {
+            "maxLength": 19,
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Head No",
+            "type": "string"
+          },
+          "historical_authentication_scope": {
+            "const": "NOT_ESTABLISHED",
+            "title": "Historical Authentication Scope",
+            "type": "string"
+          },
+          "history_completeness": {
+            "const": "UNVERIFIED",
+            "title": "History Completeness",
+            "type": "string"
+          },
+          "payment_scope": {
+            "const": "NOT_ESTABLISHED",
+            "title": "Payment Scope",
+            "type": "string"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "revision_no": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Revision No",
+            "type": "integer"
+          },
+          "scope": {
+            "const": "OWNER_RECORDED_DECLARATION_REVIEWS_ONLY",
+            "title": "Scope",
+            "type": "string"
+          },
+          "security_id": {
+            "format": "uuid",
+            "title": "Security Id",
+            "type": "string"
+          },
+          "selected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordedDeclarationReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_link_scope": {
+            "const": "NOT_ESTABLISHED",
+            "title": "Source Link Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "revision_id",
+          "revision_no",
+          "security_id",
+          "head_no",
+          "head_id",
+          "selected",
+          "scope",
+          "history_completeness",
+          "historical_authentication_scope",
+          "current_use_scope",
+          "source_link_scope",
+          "document_verification",
+          "eligibility_scope",
+          "payment_scope"
+        ],
+        "title": "RecordedDeclarationSelection",
+        "type": "object"
+      },
       "RecordedReceipt": {
         "additionalProperties": false,
         "properties": {
@@ -26488,6 +26656,135 @@
         "tags": [
           "Hypothetical dividend revision preview",
           "Hypothetical dividend declaration preview"
+        ]
+      }
+    },
+    "/api/v1/dividends/events/{event_id}/declaration-reviews": {
+      "get": {
+        "description": "Select one retained snapshot after validating all retained successors.",
+        "operationId": "get_recorded_dividend_declaration_review",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Revision Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision_no",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Revision No",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "review_no",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 19,
+                  "pattern": "^[1-9][0-9]{0,18}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Review No"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordedDeclarationSelection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Recorded Review",
+        "tags": [
+          "Dividend event decisions",
+          "Recorded dividend declaration reviews"
         ]
       }
     },

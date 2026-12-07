@@ -436,7 +436,7 @@ separately from an explicitly empty, unknown review.
 The internal reader rejects SQLite-counted same-connection row changes during its read,
 including rolled-back changes, but does not detect schema changes or other connections'
 subsequent writes. It returns private original citations to trusted internal callers;
-a future HTTP DTO must withhold URL queries and fragments. A retained audit and valid
+the protected response below withholds URL queries and fragments. A retained audit and valid
 hash do not authenticate an actor, prove history completeness, verify a document or
 establish source-to-event association, current use, eligibility, income or payment.
 Historical reads require no later revision, rejection or source sighting to become
@@ -459,13 +459,36 @@ do not detect schema changes or other connections' writes, and do not establish
 ownership authentication, document authenticity, source association, current
 financial use, eligibility, income or payment.
 
-There is no protected declaration-review writer or history API yet. Any future HTTP
-write must recheck session/CSRF and idempotency together with current scope at the
-applicable transaction boundaries; internal owner and request IDs are not
-credentials. The browser preview does not call this writer or persist a classification.
-Run `uv run pytest tests/test_dividend_declaration_review_writer.py` and
+There is no protected declaration-review writer yet. Any future HTTP write must
+recheck session/CSRF and idempotency together with current scope at the applicable
+transaction boundaries; internal owner and request IDs are not credentials. The
+browser preview does not call this writer or persist a classification. Run
+`uv run pytest tests/test_dividend_declaration_review_writer.py` and
 `uv run pytest tests/test_dividend_declaration_review_migration.py` in isolated
 synthetic databases to check the writer and storage guards.
+
+### Protected recorded declaration history
+
+`GET /api/v1/dividends/events/{event_id}/declaration-reviews` requires a current
+owner session and explicitly named `revision_id` and `revision_no` query parameters.
+An optional `review_no` selects a positive, canonical INT64 decimal string; omission
+selects the latest retained review for that physical revision. The response's `head_no`
+and selected `review_no` are strings, so their values remain exact in JavaScript. A
+missing selection is not the same as a recorded empty selection, whose assessment is
+`UNKNOWN`; neither proves history completeness. An older selection remains available
+after a later event revision or rejection and is not automatically carried to the new
+revision.
+
+The route validates the entire retained chain and linked audits before selecting,
+checks its event/revision/owner scope, rechecks the session in the same read snapshot,
+and rejects SQLite-counted same-connection row changes, including rolled-back changes.
+It withholds URL queries and fragments, returns no owner, request or audit identifiers,
+and uses private no-store responses. The ordinary authentication dependency may refresh
+an idle session before the read. A valid session now does not authenticate the original
+review actor, verify a document or source association, or establish current use,
+eligibility or payment. No protected classification write or calendar integration is
+provided by this endpoint. Run `uv run pytest tests/test_dividend_declaration_history_api.py`
+against an isolated synthetic database to verify these boundaries.
 
 ## Protected declaration comparison preview
 

@@ -31,6 +31,49 @@ def _unchanged(raw: sqlite3.Connection, changes: int) -> None:
         raise ValueError("Declaration preview changed during the read")
 
 
+def _public_assessment(
+    result: comparison.DeclarationAssessment, *, security_id: UUID
+) -> DeclarationPreviewResult:
+    claims = []
+    for claim in result.claims:
+        citation = observations.public_citation(claim.citation)
+        link = urlsplit(claim.citation.url) if claim.citation.url is not None else None
+        withheld = bool(link is not None and (link.query or link.fragment))
+        if citation is None or (
+            citation.id,
+            citation.citation,
+            citation.reason,
+            citation.url,
+            citation.url_withheld,
+        ) != (
+            claim.citation.id,
+            claim.citation.citation,
+            claim.citation.reason,
+            None if withheld else claim.citation.url,
+            withheld,
+        ):
+            raise ValueError("Inconsistent public declaration citation")
+        claims.append(
+            PublicDeclarationClaim(kind=claim.kind, citation=citation, source=claim.source)
+        )
+    return DeclarationPreviewResult(
+        event_id=result.event_id,
+        revision_id=result.revision_id,
+        revision_no=result.revision_no,
+        security_id=security_id,
+        state=result.state,
+        claims=tuple(claims),
+        scope=result.scope,
+        history_completeness=result.history_completeness,
+        source_visibility_scope="OWNER_VISIBLE_V1_WHEN_PINNED",
+        source_link_scope=result.source_link_scope,
+        current_use_scope="REVALIDATION_REQUIRED",
+        document_verification=result.document_verification,
+        eligibility_scope=result.eligibility_scope,
+        payment_scope=result.payment_scope,
+    )
+
+
 @router.post("/declaration-preview", operation_id="preview_dividend_declaration")
 def declaration_preview(
     event_id: UUID,
@@ -97,44 +140,7 @@ def declaration_preview(
                 result.claims,
             ) != (event_id, body.revision_id, version, body.claims):
                 raise ValueError("Inconsistent declaration comparison")
-            claims = []
-            for claim in result.claims:
-                citation = observations.public_citation(claim.citation)
-                link = urlsplit(claim.citation.url) if claim.citation.url is not None else None
-                withheld = bool(link is not None and (link.query or link.fragment))
-                if citation is None or (
-                    citation.id,
-                    citation.citation,
-                    citation.reason,
-                    citation.url,
-                    citation.url_withheld,
-                ) != (
-                    claim.citation.id,
-                    claim.citation.citation,
-                    claim.citation.reason,
-                    None if withheld else claim.citation.url,
-                    withheld,
-                ):
-                    raise ValueError("Inconsistent public declaration citation")
-                claims.append(
-                    PublicDeclarationClaim(kind=claim.kind, citation=citation, source=claim.source)
-                )
-            answer = DeclarationPreviewResult(
-                event_id=event_id,
-                revision_id=result.revision_id,
-                revision_no=result.revision_no,
-                security_id=current.record.terms.security_id,
-                state=result.state,
-                claims=tuple(claims),
-                scope=result.scope,
-                history_completeness=result.history_completeness,
-                source_visibility_scope="OWNER_VISIBLE_V1_WHEN_PINNED",
-                source_link_scope=result.source_link_scope,
-                current_use_scope="REVALIDATION_REQUIRED",
-                document_verification=result.document_verification,
-                eligibility_scope=result.eligibility_scope,
-                payment_scope=result.payment_scope,
-            )
+            answer = _public_assessment(result, security_id=current.record.terms.security_id)
             _unchanged(raw, changes)
             return answer
     except (

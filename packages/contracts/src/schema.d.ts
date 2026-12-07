@@ -801,6 +801,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dividends/events/{event_id}/declaration-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recorded Review
+         * @description Select one retained snapshot after validating all retained successors.
+         */
+        get: operations["get_recorded_dividend_declaration_review"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dividends/events/{event_id}/evidence-reviews": {
         parameters: {
             query?: never;
@@ -6882,6 +6902,97 @@ export interface components {
              * Format: date-time
              */
             voided_at: string;
+        };
+        /**
+         * RecordedDeclarationReview
+         * @description A recorded selected interpretation, not proof of a document or payment.
+         */
+        RecordedDeclarationReview: {
+            assessment: components["schemas"]["DeclarationPreviewResult"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Previous Id */
+            previous_id: string | null;
+            /** Reason */
+            reason: string;
+            /** Review No */
+            review_no: string;
+        };
+        /**
+         * RecordedDeclarationSelection
+         * @description One selected retained review and its observed revision-scoped head.
+         */
+        RecordedDeclarationSelection: {
+            /**
+             * Current Use Scope
+             * @constant
+             */
+            current_use_scope: "NOT_ESTABLISHED";
+            /**
+             * Document Verification
+             * @constant
+             */
+            document_verification: "NOT_ESTABLISHED";
+            /**
+             * Eligibility Scope
+             * @constant
+             */
+            eligibility_scope: "NOT_ESTABLISHED";
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Head Id */
+            head_id: string | null;
+            /** Head No */
+            head_no: string;
+            /**
+             * Historical Authentication Scope
+             * @constant
+             */
+            historical_authentication_scope: "NOT_ESTABLISHED";
+            /**
+             * History Completeness
+             * @constant
+             */
+            history_completeness: "UNVERIFIED";
+            /**
+             * Payment Scope
+             * @constant
+             */
+            payment_scope: "NOT_ESTABLISHED";
+            /**
+             * Revision Id
+             * Format: uuid
+             */
+            revision_id: string;
+            /** Revision No */
+            revision_no: number;
+            /**
+             * Scope
+             * @constant
+             */
+            scope: "OWNER_RECORDED_DECLARATION_REVIEWS_ONLY";
+            /**
+             * Security Id
+             * Format: uuid
+             */
+            security_id: string;
+            selected: components["schemas"]["RecordedDeclarationReview"] | null;
+            /**
+             * Source Link Scope
+             * @constant
+             */
+            source_link_scope: "NOT_ESTABLISHED";
         };
         /** RecordedReceipt */
         RecordedReceipt: {
@@ -14745,6 +14856,77 @@ export interface operations {
             };
             /** @description Precondition Failed */
             412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_recorded_dividend_declaration_review: {
+        parameters: {
+            query: {
+                revision_id: string;
+                revision_no: number;
+                review_no?: string | null;
+            };
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordedDeclarationSelection"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

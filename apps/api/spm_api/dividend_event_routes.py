@@ -21,6 +21,7 @@ from spm_api.audit import audit, canonical, digest, now
 from spm_api.candidate_models import CandidateAssessment, CandidateEvidenceCheck
 from spm_api.db import unit_of_work
 from spm_api.decimal_types import IsoDate
+from spm_api.dividend_declaration_history_routes import router as declaration_history_router
 from spm_api.dividend_evidence import DividendTerms, EvidenceAssessment
 from spm_api.errors import ApiError, Error, Model
 from spm_api.master_service import security_row
@@ -33,6 +34,7 @@ router = APIRouter(
     tags=["Dividend event decisions"],
     responses={code: {"model": Error} for code in (401, 403, 404, 422, 503)},
 )
+router.include_router(declaration_history_router)
 verification_router = APIRouter(
     prefix="/api/v1/dividends",
     tags=["Dividend event decisions"],
