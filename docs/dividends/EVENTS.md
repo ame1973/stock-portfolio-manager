@@ -391,8 +391,8 @@ complete source history. The comparison never infers declaration kind from dates
 workflow status, adjustment basis or provider identity, and it establishes neither
 source association nor authenticated owner, document, eligibility, income or payment.
 The pure core does not access the database or network or store a decision. The
-protected preview below wraps it, but no classification UI or persistent decision
-exists yet. Citation details and optional URLs remain private input; public responses
+protected preview below wraps it, but no persistent classification decision exists.
+Citation details and optional URLs remain private input; public responses
 withhold URL query strings and fragments. Run its isolated tests with
 `uv run pytest tests/test_dividend_declaration_assessment.py`.
 
@@ -421,6 +421,25 @@ than returned or rewritten. No source, document, eligibility, income or payment 
 verified; no omitted claim or empty selection establishes completeness. There is no
 stored assessment or calendar classification yet. Run the isolated API checks with
 `uv run pytest tests/test_dividend_declaration_preview_api.py`.
+
+### Compare selected interpretations in the browser
+
+Open an event and choose **Compare declaration and estimate**. Add each citation,
+explicitly select its interpretation and provide a review reason. An optional source
+observation ID and original hash must be supplied together; they do not prove that the
+source belongs to this event. To compare no citations, explicitly confirm the empty
+selection. Submit to compare only the entered claims. A conflict and an unknown result
+remain distinct; no result is stored or added to the calendar. The form and results
+exist only in the open component's memory, not browser storage or a query cache.
+Changing an input cancels its pending comparison, and closing the panel discards its
+draft. If the event revision changes, the draft stays visible but comparison is blocked
+until the panel is reopened against the current revision. Offline, loading or error
+states hide previous results. Do not put passwords, tokens or other secrets in citations.
+
+In an isolated, clean checkout, run `npm run build && npm run test:e2e:declaration-preview`
+for a synthetic real-API browser check. It retains default Uvicorn access/error output
+in an owner-only temporary log and does not record forms, traces or video; it does not
+use deployment data or live providers.
 
 ## Protected event-decision read API
 

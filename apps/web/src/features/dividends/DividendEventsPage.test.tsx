@@ -103,6 +103,55 @@ describe("dividend event workspace", () => {
     expect(await screen.findByText(/已記錄為知悉/)).toBeVisible();
   });
 
+  it("opens declaration comparison only on request and clears its draft on cancel", async () => {
+    const get = reads(); const post = vi.spyOn(api, "POST"); const cache = renderPage(); await openEvent();
+    expect(get).not.toHaveBeenCalledWith("/api/v1/auth/csrf", expect.anything());
+    const opener = screen.getByRole("button", { name: "比較宣告與估算" }); fireEvent.click(opener);
+    const panel = screen.getByRole("region", { name: "宣告與估算比較面板" });
+    const form = within(panel).getByRole("form", { name: "宣告與估算比較" });
+    await waitFor(() => expect(within(panel).getByRole("heading", { name: "宣告與估算比較" })).toHaveFocus());
+    fireEvent.click(within(form).getByRole("button", { name: "新增引用解讀" }));
+    fireEvent.change(within(form).getByLabelText("引用 1 參考"), { target: { value: "Synthetic private draft" } });
+    expect(post).not.toHaveBeenCalled();
+    expect(cache.getQueryCache().getAll().some(query => JSON.stringify(query.queryKey).includes("declaration"))).toBe(false);
+    expect(cache.getMutationCache().getAll()).toHaveLength(0);
+    fireEvent.click(within(panel).getByRole("button", { name: "取消宣告比較" }));
+    expect(screen.queryByRole("form", { name: "宣告與估算比較" })).not.toBeInTheDocument();
+    await waitFor(() => expect(opener).toHaveFocus()); fireEvent.click(opener);
+    expect(screen.queryByLabelText("引用 1 參考")).not.toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("retains declaration input but blocks comparison after an event revision changes", async () => {
+    reads(); const post = vi.spyOn(api, "POST"); const cache = renderPage(); await openEvent();
+    fireEvent.click(screen.getByRole("button", { name: "比較宣告與估算" }));
+    const form = screen.getByRole("form", { name: "宣告與估算比較" });
+    fireEvent.click(within(form).getByRole("button", { name: "新增引用解讀" }));
+    fireEvent.change(within(form).getByLabelText("引用 1 參考"), { target: { value: "Synthetic retained draft" } });
+    await act(async () => cache.setQueriesData({ queryKey: ["dividends", "events"] }, { items: [{ ...event, version: 3,
+      current_revision_id: "88888888-8888-4888-8888-888888888888" }], next_cursor: null }));
+    expect(within(form).getByLabelText("引用 1 參考")).toHaveValue("Synthetic retained draft");
+    expect(await within(form).findByRole("alert")).toHaveTextContent("事件版本已變更");
+    expect(within(form).getByRole("button", { name: "比較已輸入解讀" })).toBeDisabled();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("retains declaration input but blocks comparison when its event leaves the list", async () => {
+    reads(); const post = vi.spyOn(api, "POST"); const cache = renderPage(); await openEvent();
+    fireEvent.click(screen.getByRole("button", { name: "比較宣告與估算" }));
+    const panel = screen.getByRole("region", { name: "宣告與估算比較面板" });
+    const form = within(panel).getByRole("form", { name: "宣告與估算比較" });
+    fireEvent.click(within(form).getByRole("button", { name: "新增引用解讀" }));
+    fireEvent.change(within(form).getByLabelText("引用 1 參考"), { target: { value: "Synthetic retained draft" } });
+    await act(async () => cache.setQueriesData({ queryKey: ["dividends", "events"] }, { items: [], next_cursor: null }));
+    await waitFor(() => expect(within(form).getByRole("button", { name: "比較已輸入解讀" })).toBeDisabled());
+    expect(within(panel).getByRole("status")).toHaveTextContent("尚未重新核對");
+    expect(within(form).getByLabelText("引用 1 參考")).toHaveValue("Synthetic retained draft");
+    fireEvent.click(within(panel).getByRole("button", { name: "取消宣告比較" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "股息事件", level: 1 })).toHaveFocus());
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it("opens a private hypothetical preview only on explicit request", async () => {
     const get = reads({ "/api/v1/accounts": { items: [receiptAccount], next_cursor: null } });
     const post = vi.spyOn(api, "POST"); const cache = renderPage(); await openEvent();

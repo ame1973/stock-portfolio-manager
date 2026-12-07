@@ -17,6 +17,7 @@ import { PasswordForm } from "../settings/SecuritySettingsPage";
 import { usePageState } from "../settings/data";
 import { SourceLink, SourceReadState, SourceValues } from "../sources/details";
 import { CandidateEventMatchForm } from "./CandidateEventMatchForm";
+import { DividendDeclarationPreview } from "./DividendDeclarationPreview";
 import { DividendEstimatePanel } from "./DividendEstimatePanel";
 import { DividendEvidenceReviewPanel } from "./DividendEvidenceReviewPanel";
 import { DividendEvidenceReviewQueue } from "./DividendEvidenceReviewQueue";
@@ -155,7 +156,7 @@ function RejectionHistory({ record }: { record: Event }) {
     </article>}</RecordList></section>;
 }
 
-function EventCard({ record, disabled, associationDisabled, onOpen, onPreview, estimateRefresh, projectionRefresh, receiptRefresh }: { record: Event; disabled: boolean; associationDisabled: boolean; onOpen: (editor: Editor) => void; onPreview: (event: Event, opener: HTMLButtonElement) => void; estimateRefresh: number; projectionRefresh: number; receiptRefresh: number }) {
+function EventCard({ record, disabled, associationDisabled, onOpen, onPreview, onDeclaration, estimateRefresh, projectionRefresh, receiptRefresh }: { record: Event; disabled: boolean; associationDisabled: boolean; onOpen: (editor: Editor) => void; onPreview: (event: Event, opener: HTMLButtonElement) => void; onDeclaration: (event: Event, opener: HTMLButtonElement) => void; estimateRefresh: number; projectionRefresh: number; receiptRefresh: number }) {
   const desktop = useDesktop();
   const [open, setOpen] = useState(false);
   const [revisions, setRevisions] = useState(false);
@@ -175,6 +176,7 @@ function EventCard({ record, disabled, associationDisabled, onOpen, onPreview, e
       <div className="flex flex-wrap gap-3"><Button variant="outline" aria-expanded={revisions} onClick={() => setRevisions(value => !value)}>{revisions ? "收合事件修訂歷史" : "查看事件修訂歷史"}</Button>
         <Button variant="outline" aria-expanded={rejections} onClick={() => setRejections(value => !value)}>{rejections ? "收合拒絕歷史" : "查看拒絕歷史"}</Button>
         <Button variant="outline" aria-expanded={evidenceReviews} onClick={() => setEvidenceReviews(value => !value)}>{evidenceReviews ? "收合證據審核歷史" : "查看證據審核歷史"}</Button>
+        <Button variant="outline" disabled={associationDisabled} onClick={event => onDeclaration(record, event.currentTarget)}>比較宣告與估算</Button>
         <Button variant="outline" aria-expanded={estimates} onClick={() => setEstimates(value => !value)}>{estimates ? "收合帳戶稅費估算" : "查看帳戶稅費估算"}</Button>
         <Button variant="outline" aria-expanded={projections} onClick={() => setProjections(value => !value)}>{projections ? "收合帳戶投影歷史" : "查看帳戶投影歷史"}</Button>
         <Button variant="outline" aria-expanded={receipts} onClick={() => setReceipts(value => !value)}>{receipts ? "收合帳戶收款紀錄" : "查看帳戶收款紀錄"}</Button>
@@ -244,10 +246,13 @@ export function DividendEventsPage() {
   const cache = useQueryClient();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [previewTarget, setPreviewTarget] = useState<Event | null>(null);
+  const [declarationTarget, setDeclarationTarget] = useState<Event | null>(null);
   const [reviewQueueOpen, setReviewQueueOpen] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [timelineRefresh, setTimelineRefresh] = useState(0);
   const previewOpener = useRef<HTMLButtonElement | null>(null);
+  const declarationOpener = useRef<HTMLButtonElement | null>(null);
+  const declarationTitle = useRef<HTMLHeadingElement | null>(null);
   const pageTitle = useRef<HTMLHeadingElement | null>(null);
   const [estimateRefresh, setEstimateRefresh] = useState(0);
   const [projectionRefresh, setProjectionRefresh] = useState(0);
@@ -262,9 +267,10 @@ export function DividendEventsPage() {
     } }, signal })),
   });
   function filter(change: Partial<typeof initialFilters>) { setFilters(previous => ({ ...previous, ...change })); page.search(page.q); }
-  const editing = editor !== null || previewTarget !== null;
+  const editing = editor !== null || previewTarget !== null || declarationTarget !== null;
   const eventsReady = !!result.data && !result.isFetching && !result.isError && !result.isPaused;
   const previewEvent = previewTarget && result.data?.items.find(record => record.id === previewTarget.id);
+  const declarationEvent = declarationTarget && result.data?.items.find(record => record.id === declarationTarget.id);
   function openSelectedEvent(eventId: string) {
     if (editing) return;
     setFilters(initialFilters);
@@ -279,6 +285,14 @@ export function DividendEventsPage() {
       const opener = previewOpener.current;
       if (opener?.isConnected && !opener.disabled) opener.focus(); else pageTitle.current?.focus();
       previewOpener.current = null;
+    });
+  }
+  function closeDeclaration() {
+    setDeclarationTarget(null);
+    requestAnimationFrame(() => {
+      const opener = declarationOpener.current;
+      if (opener?.isConnected && !opener.disabled) opener.focus(); else pageTitle.current?.focus();
+      declarationOpener.current = null;
     });
   }
   function closeEditor() {
@@ -299,6 +313,12 @@ export function DividendEventsPage() {
       : editor.mode === "projection" ? <ProjectionEditor target={editor.target} onCancel={closeEditor} onSaved={id => { setNotice({ id, mode: "projection" }); closeEditor(); }} />
       : editor.mode === "estimate" ? <EstimateEditor target={editor.target} onCancel={closeEditor} onSaved={id => { setNotice({ id, mode: "estimate" }); closeEditor(); }} />
         : <EventEditor editor={editor} onCancel={closeEditor} onSaved={record => { setNotice({ id: record.id, mode: editor.mode }); closeEditor(); }} />)}
+    {declarationTarget && <section aria-label="宣告與估算比較面板" className="panel grid min-w-0 gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 ref={declarationTitle} tabIndex={-1} className="font-semibold">宣告與估算比較</h2>
+        <Button variant="outline" onClick={closeDeclaration}>取消宣告比較</Button></div>
+      {(!eventsReady || !declarationEvent) && <p role="status" className="text-sm text-secondary">事件尚未重新核對；保留輸入，但暫時不能比較。</p>}
+      <DividendDeclarationPreview event={declarationEvent ?? declarationTarget} disabled={!eventsReady || !declarationEvent || editor !== null || previewTarget !== null} />
+    </section>}
     {previewTarget && <DividendRevisionPreviewPanel key={previewTarget.id} event={previewEvent ?? previewTarget}
       enabled={editor === null && eventsReady && !!previewEvent} eventReadVersion={result.dataUpdatedAt} onClose={closePreview} />}
     <div className="flex flex-wrap gap-3"><Button type="button" variant="outline" disabled={editing} aria-expanded={timelineOpen} onClick={() => setTimelineOpen(value => !value)}>
@@ -321,6 +341,6 @@ export function DividendEventsPage() {
       { id: "dps", header: "每股事件金額，非收入", cell: ({ row }) => `${row.original.currency} ${row.original.dps}` },
       { id: "status", header: "事件決定，非拒絕狀態", cell: ({ row }) => statuses[row.original.workflow_status] },
       { id: "pay", header: "付款日", cell: ({ row }) => row.original.pay_date ?? "未知" },
-    ]}>{record => <EventCard record={record} disabled={editing} associationDisabled={editing || !eventsReady} estimateRefresh={estimateRefresh} projectionRefresh={projectionRefresh} receiptRefresh={receiptRefresh} onPreview={(target, opener) => { previewOpener.current = opener; setPreviewTarget(target); }} onOpen={value => { setNotice(null); setEditor(value); }} />}</RecordList>
+    ]}>{record => <EventCard record={record} disabled={editing} associationDisabled={editing || !eventsReady} estimateRefresh={estimateRefresh} projectionRefresh={projectionRefresh} receiptRefresh={receiptRefresh} onPreview={(target, opener) => { previewOpener.current = opener; setPreviewTarget(target); }} onDeclaration={(target, opener) => { declarationOpener.current = opener; setDeclarationTarget(target); requestAnimationFrame(() => declarationTitle.current?.focus()); }} onOpen={value => { setNotice(null); setEditor(value); }} />}</RecordList>
   </div>;
 }
