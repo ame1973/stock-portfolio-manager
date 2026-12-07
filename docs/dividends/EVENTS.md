@@ -373,6 +373,27 @@ replaying after a later unlock and revision writes nothing and does not replace 
 current state. A rejection added after a clear acceptance read blocks the unpinned
 acceptance without writes.
 
+## Internal declaration-kind comparison
+
+`spm_api.dividend_declaration_assessment.assess` compares explicitly supplied,
+owner-cited interpretations for one event ID, physical revision ID and revision
+number. Each of up to 100 distinct citations carries `DECLARED`, `ESTIMATED` or
+`UNKNOWN`; an optional observation ID/hash pin remains an unverified claimed source
+association. Repeated citations and conflicting hashes for the same observation are
+rejected. Claims are frozen and sorted by citation ID so input order does not change
+the result.
+
+Both declared and estimated claims produce `CONFLICT`. Otherwise an unknown claim
+or no claims produces `UNKNOWN`; only selected, nonconflicting known claims produce
+`OWNER_REPORTED_DECLARED` or `OWNER_REPORTED_ESTIMATED`. The selected list is not a
+complete source history. The comparison never infers declaration kind from dates,
+workflow status, adjustment basis or provider identity, and it establishes neither
+source association nor authenticated owner, document, eligibility, income or payment.
+It does not access the database or network, store a decision, or expose an API or UI.
+Citation details and optional URLs remain private input; any future public response
+must withhold URL query strings and fragments. Run its isolated tests with
+`uv run pytest tests/test_dividend_declaration_assessment.py`.
+
 ## Protected event-decision read API
 
 Authenticated owners can read retained managed decisions through four private,
