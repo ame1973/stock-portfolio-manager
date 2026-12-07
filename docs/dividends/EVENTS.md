@@ -423,11 +423,30 @@ rejected current revisions. The SQL URL check is structural, not full URL valida
 It cannot calculate the original-input or observation digest, authenticate the actor,
 verify the cited document, prove source-to-event association or validate the complete
 event/audit chain. A syntactically valid but false hash can still be inserted by a
-privileged SQL caller.
-There is no supported declaration-review reader or writer yet; future protected writes
-must check original canonical input and audited history, current event/rejection and
-source scope, session/CSRF and idempotency in the same transaction. Historical replay
-must remain zero-write and must not grant new authority. Run
+privileged SQL caller. The internal `dividend_declaration_history.read` separately checks
+the full retained event and rejection histories, each complete review and its audit,
+canonical original input, source hash and owner-visible sighting. Both the observation's
+recorded retrieval and an owner-visible sighting's recorded completion must be no
+later than the review; a later additional sighting does not invalidate an earlier
+review. The review does not pin a particular sighting, so these timestamps do not by
+themselves prove when an owner actually obtained or stored the source. It checks all
+supplied successors even when selecting an earlier review, and returns clean absence
+separately from an explicitly empty, unknown review.
+
+The internal reader rejects SQLite-counted same-connection row changes during its read,
+including rolled-back changes, but does not detect schema changes or other connections'
+subsequent writes. It returns private original citations to trusted internal callers;
+a future HTTP DTO must withhold URL queries and fragments. A retained audit and valid
+hash do not authenticate an actor, prove history completeness, verify a document or
+establish source-to-event association, current use, eligibility, income or payment.
+Historical reads require no later revision, rejection or source sighting to become
+current again and perform no writes. Run
+`uv run pytest tests/test_dividend_declaration_history_read.py` for synthetic checks.
+
+There is no supported declaration-review writer or protected history API yet; future
+writes must check original canonical input and audited history, current event/rejection
+and source scope, session/CSRF and idempotency in the same transaction. Historical
+replay must remain zero-write and must not grant new authority. Run
 `uv run pytest tests/test_dividend_declaration_review_migration.py` in an isolated
 synthetic database to check the storage guards.
 
