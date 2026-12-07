@@ -16,6 +16,7 @@ import spm_api.dividend_event_service as events
 import spm_api.dividend_revision_preview as preview
 import spm_api.dividend_revision_preview_models as models
 from spm_api.db import unit_of_work
+from spm_api.dividend_declaration_preview_routes import router as declaration_preview_router
 from spm_api.dividend_eligibility import AccountEligibility
 from spm_api.dividend_revision_scope import AccountPins, PortfolioLedger
 from spm_api.errors import ApiError, Error
@@ -27,6 +28,7 @@ router = APIRouter(
     tags=["Hypothetical dividend revision preview"],
     responses={code: {"model": Error} for code in (401, 403, 404, 409, 412, 422, 503)},
 )
+router.include_router(declaration_preview_router)
 
 
 def _unavailable() -> ApiError:

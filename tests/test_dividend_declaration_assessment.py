@@ -120,6 +120,11 @@ def test_no_inference_from_adjustment_basis_workflow_dates_or_missing_kind() -> 
         DeclarationClaim.model_validate(
             {"kind": "AS_DECLARED", "citation": claim("DECLARED").citation}
         )
+    cited = claim("DECLARED").citation.model_dump()
+    with pytest.raises(ValidationError):
+        DeclarationClaim.model_validate(
+            {"kind": "DECLARED", "citation": {**cited, "reason": "Synthetic\x00private input"}}
+        )
 
 
 def test_assessment_copies_and_freezes_selected_source_pin() -> None:

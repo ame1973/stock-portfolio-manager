@@ -3041,6 +3041,205 @@
         "title": "CurrencyCashBalance",
         "type": "object"
       },
+      "DeclarationClaim": {
+        "additionalProperties": false,
+        "description": "A cited interpretation of one physical event revision's declaration kind.",
+        "properties": {
+          "citation": {
+            "$ref": "#/components/schemas/EvidenceCitation",
+            "description": "A caller-supplied citation; its reason cannot contain a NUL character."
+          },
+          "kind": {
+            "enum": [
+              "DECLARED",
+              "ESTIMATED",
+              "UNKNOWN"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeclarationSourcePin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "citation"
+        ],
+        "title": "DeclarationClaim",
+        "type": "object"
+      },
+      "DeclarationInput": {
+        "additionalProperties": false,
+        "description": "Explicit review input; neither its scope nor the citations have been authenticated.",
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/DeclarationClaim"
+            },
+            "maxItems": 100,
+            "title": "Claims",
+            "type": "array"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "revision_no": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Revision No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_id",
+          "revision_id",
+          "revision_no",
+          "claims"
+        ],
+        "title": "DeclarationInput",
+        "type": "object"
+      },
+      "DeclarationPreviewResult": {
+        "additionalProperties": false,
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/PublicDeclarationClaim"
+            },
+            "maxItems": 100,
+            "title": "Claims",
+            "type": "array"
+          },
+          "current_use_scope": {
+            "const": "REVALIDATION_REQUIRED",
+            "title": "Current Use Scope",
+            "type": "string"
+          },
+          "document_verification": {
+            "const": "NOT_ESTABLISHED",
+            "title": "Document Verification",
+            "type": "string"
+          },
+          "eligibility_scope": {
+            "const": "NOT_ESTABLISHED",
+            "title": "Eligibility Scope",
+            "type": "string"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "history_completeness": {
+            "const": "UNVERIFIED",
+            "title": "History Completeness",
+            "type": "string"
+          },
+          "payment_scope": {
+            "const": "NOT_ESTABLISHED",
+            "title": "Payment Scope",
+            "type": "string"
+          },
+          "revision_id": {
+            "format": "uuid",
+            "title": "Revision Id",
+            "type": "string"
+          },
+          "revision_no": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Revision No",
+            "type": "integer"
+          },
+          "scope": {
+            "const": "CITED_INPUT_ONLY",
+            "title": "Scope",
+            "type": "string"
+          },
+          "security_id": {
+            "format": "uuid",
+            "title": "Security Id",
+            "type": "string"
+          },
+          "source_link_scope": {
+            "const": "NOT_ESTABLISHED",
+            "title": "Source Link Scope",
+            "type": "string"
+          },
+          "source_visibility_scope": {
+            "const": "OWNER_VISIBLE_V1_WHEN_PINNED",
+            "title": "Source Visibility Scope",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "OWNER_REPORTED_DECLARED",
+              "OWNER_REPORTED_ESTIMATED",
+              "CONFLICT",
+              "UNKNOWN"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "revision_id",
+          "revision_no",
+          "security_id",
+          "state",
+          "claims",
+          "scope",
+          "history_completeness",
+          "source_visibility_scope",
+          "source_link_scope",
+          "current_use_scope",
+          "document_verification",
+          "eligibility_scope",
+          "payment_scope"
+        ],
+        "title": "DeclarationPreviewResult",
+        "type": "object"
+      },
+      "DeclarationSourcePin": {
+        "additionalProperties": false,
+        "description": "A caller-supplied observation pin, not a verified event association.",
+        "properties": {
+          "observation_id": {
+            "format": "uuid",
+            "title": "Observation Id",
+            "type": "string"
+          },
+          "source_sha256": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Source Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "observation_id",
+          "source_sha256"
+        ],
+        "title": "DeclarationSourcePin",
+        "type": "object"
+      },
       "DirectReceiptCreate": {
         "additionalProperties": false,
         "description": "A stable client receipt ID, explicit observed pins and a separate fence acknowledgment.",
@@ -5288,6 +5487,50 @@
           "url_withheld"
         ],
         "title": "EventReference",
+        "type": "object"
+      },
+      "EvidenceCitation": {
+        "additionalProperties": false,
+        "description": "A local citation identity and user assertion, never a fetched/verified document.",
+        "properties": {
+          "citation": {
+            "maxLength": 300,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Citation",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 10,
+            "title": "Reason",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "id",
+          "citation",
+          "reason"
+        ],
+        "title": "EvidenceCitation",
         "type": "object"
       },
       "EvidenceReviewPage": {
@@ -10938,6 +11181,40 @@
           "reason"
         ],
         "title": "PublicCitation",
+        "type": "object"
+      },
+      "PublicDeclarationClaim": {
+        "additionalProperties": false,
+        "properties": {
+          "citation": {
+            "$ref": "#/components/schemas/PublicCitation"
+          },
+          "kind": {
+            "enum": [
+              "DECLARED",
+              "ESTIMATED",
+              "UNKNOWN"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeclarationSourcePin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "citation",
+          "source"
+        ],
+        "title": "PublicDeclarationClaim",
         "type": "object"
       },
       "ReceiptCreate": {
@@ -26058,6 +26335,159 @@
         "summary": "Estimate History",
         "tags": [
           "Dividend tax estimates"
+        ]
+      }
+    },
+    "/api/v1/dividends/events/{event_id}/declaration-preview": {
+      "post": {
+        "description": "Compare explicit cited interpretations, not verified documents or income.",
+        "operationId": "preview_dividend_declaration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "event_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Event Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 16,
+              "title": "X-Csrf-Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 16,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "maxLength": 12,
+              "pattern": "^\"[1-9][0-9]{0,9}\"$",
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclarationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeclarationPreviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Declaration Preview",
+        "tags": [
+          "Hypothetical dividend revision preview",
+          "Hypothetical dividend declaration preview"
         ]
       }
     },

@@ -379,9 +379,10 @@ acceptance without writes.
 owner-cited interpretations for one event ID, physical revision ID and revision
 number. Each of up to 100 distinct citations carries `DECLARED`, `ESTIMATED` or
 `UNKNOWN`; an optional observation ID/hash pin remains an unverified claimed source
-association. Repeated citations and conflicting hashes for the same observation are
-rejected. Claims are frozen and sorted by citation ID so input order does not change
-the result.
+association. Citations follow the existing owner-citation input rules, including
+rejection of NUL characters in the reason. Repeated citations and conflicting hashes
+for the same observation are rejected. Claims are frozen and sorted by citation ID
+so input order does not change the result.
 
 Both declared and estimated claims produce `CONFLICT`. Otherwise an unknown claim
 or no claims produces `UNKNOWN`; only selected, nonconflicting known claims produce
@@ -389,10 +390,37 @@ or no claims produces `UNKNOWN`; only selected, nonconflicting known claims prod
 complete source history. The comparison never infers declaration kind from dates,
 workflow status, adjustment basis or provider identity, and it establishes neither
 source association nor authenticated owner, document, eligibility, income or payment.
-It does not access the database or network, store a decision, or expose an API or UI.
-Citation details and optional URLs remain private input; any future public response
-must withhold URL query strings and fragments. Run its isolated tests with
+The pure core does not access the database or network or store a decision. The
+protected preview below wraps it, but no classification UI or persistent decision
+exists yet. Citation details and optional URLs remain private input; public responses
+withhold URL query strings and fragments. Run its isolated tests with
 `uv run pytest tests/test_dividend_declaration_assessment.py`.
+
+## Protected declaration comparison preview
+
+`POST /api/v1/dividends/events/{event_id}/declaration-preview` compares explicit cited
+interpretations for the authenticated owner's current physical event revision. Supply
+the same event ID in the path and body, the observed revision ID and revision number,
+and the matching event-version `If-Match` header. The operation requires the ordinary
+Origin, CSRF, session and idempotency-key headers, but does not store the key or make a
+financial, audit, idempotency or classification write. The standard authenticated
+session dependency may refresh an idle session independently.
+
+Each optional source pin must name an owner-visible v1 dividend observation for the
+event's security with its original hash. This checks visibility and identity, not
+whether the source describes the event or whether its citation says what the owner
+reports. A missing or foreign event or source returns 404; a stale event pin returns
+412, and a stale or different-security source returns 409. The read verifies the
+retained event chain and rejects SQLite-counted same-connection row changes, including
+rolled-back changes. Another connection may advance after the WAL snapshot, so this is
+not current-use authority.
+
+The response carries the selected citation interpretations, state and explicit
+non-authority scopes. Citation URLs containing a query or fragment are withheld rather
+than returned or rewritten. No source, document, eligibility, income or payment is
+verified; no omitted claim or empty selection establishes completeness. There is no
+stored assessment or calendar classification yet. Run the isolated API checks with
+`uv run pytest tests/test_dividend_declaration_preview_api.py`.
 
 ## Protected event-decision read API
 

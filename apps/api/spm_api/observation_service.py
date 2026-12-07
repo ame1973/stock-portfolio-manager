@@ -171,6 +171,34 @@ def original_dividend(con: Connection, observation_id: UUID) -> DividendObservat
         ) from None
 
 
+def owned_original_dividend(
+    con: Connection, owner_id: UUID, observation_id: UUID
+) -> DividendObservation | None:
+    """Check an owner's v1 sighting, then load the original; this does not authenticate."""
+    if not isinstance(owner_id, UUID) or not isinstance(observation_id, UUID):
+        raise ValueError("Invalid owned source scope")
+    visible = con.execute(
+        text("""
+            SELECT 1 FROM dividend_observations o
+            JOIN provider_observation_sightings sight ON sight.dividend_observation_id=o.id
+            JOIN provider_runs r ON r.id=sight.run_id
+            WHERE o.id=:id AND o.provenance_version=1
+              AND r.owner_id=:owner AND r.provenance_version=1
+              AND r.operation='DIVIDENDS' AND r.status='OK_WITH_DATA'
+              AND r.security_id=o.security_id AND r.provider_id=o.provider_id
+              AND r.origin_group=o.origin_group
+            LIMIT 1
+        """),
+        {"id": str(observation_id), "owner": str(owner_id)},
+    ).first()
+    if visible is None:
+        return None
+    source = original_dividend(con, observation_id)
+    if source is None:
+        raise ValueError("Selected source is unavailable")
+    return source
+
+
 def as_split(row: RowMapping) -> SplitObservationRecord:
     try:
         model: type[SplitObservation] = (

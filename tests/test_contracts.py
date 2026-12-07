@@ -124,6 +124,10 @@ def test_executable_openapi_is_generated_and_matches_implemented_baseline() -> N
             "post",
         ): "preview_dividend_revision",
         (
+            "/api/v1/dividends/events/{event_id}/declaration-preview",
+            "post",
+        ): "preview_dividend_declaration",
+        (
             "/api/v1/dividends/events/{event_id}/accounts/{account_id}/reconciliation",
             "get",
         ): "get_recorded_dividend_reconciliation",
@@ -376,6 +380,43 @@ def test_revision_preview_contract_is_private_bounded_and_unverified() -> None:
             "string",
             "null",
         }
+
+
+def test_declaration_preview_contract_requires_pins_and_unverified_scope() -> None:
+    spec = create_app().openapi()
+    path = "/api/v1/dividends/events/{event_id}/declaration-preview"
+    operation = spec["paths"][path]["post"]
+    assert operation["operationId"] == "preview_dividend_declaration"
+    assert operation["security"] == [{"cookieAuth": []}]
+    headers = {value["name"]: value for value in operation["parameters"] if value["in"] == "header"}
+    assert all(
+        headers[name]["required"] for name in ("X-CSRF-Token", "Idempotency-Key", "If-Match")
+    )
+    assert operation["requestBody"]["content"]["application/json"]["schema"]["$ref"].endswith(
+        "/DeclarationInput"
+    )
+    schemas = spec["components"]["schemas"]
+    request, result = (schemas[name] for name in ("DeclarationInput", "DeclarationPreviewResult"))
+    assert request["additionalProperties"] is result["additionalProperties"] is False
+    assert set(request["required"]) == {"event_id", "revision_id", "revision_no", "claims"}
+    assert request["properties"]["claims"]["maxItems"] == 100
+    assert (
+        "cannot contain a NUL"
+        in schemas["DeclarationClaim"]["properties"]["citation"]["description"]
+    )
+    assert result["properties"]["claims"]["maxItems"] == 100
+    assert set(result["required"]) == set(result["properties"])
+    for name, expected in (
+        ("scope", "CITED_INPUT_ONLY"),
+        ("history_completeness", "UNVERIFIED"),
+        ("source_visibility_scope", "OWNER_VISIBLE_V1_WHEN_PINNED"),
+        ("source_link_scope", "NOT_ESTABLISHED"),
+        ("current_use_scope", "REVALIDATION_REQUIRED"),
+        ("document_verification", "NOT_ESTABLISHED"),
+        ("eligibility_scope", "NOT_ESTABLISHED"),
+        ("payment_scope", "NOT_ESTABLISHED"),
+    ):
+        assert result["properties"][name]["const"] == expected
 
 
 def test_recorded_reconciliation_contract_preserves_exact_unverified_values() -> None:

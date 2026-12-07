@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import ConfigDict, Field, field_validator
 from pydantic_core import PydanticSerializationError
 
+from spm_api.cited_models import CitationInput
 from spm_api.dividend_event_service import Version
 from spm_api.errors import Model
 from spm_api.observation_suggestion_models import SuggestedSourcePin
@@ -30,8 +31,17 @@ class DeclarationClaim(Model):
     model_config = ConfigDict(frozen=True)
 
     kind: ClaimKind
-    citation: EvidenceCitation = Field(repr=False)
+    citation: EvidenceCitation = Field(
+        repr=False,
+        description="A caller-supplied citation; its reason cannot contain a NUL character.",
+    )
     source: DeclarationSourcePin | None = Field(default=None, repr=False)
+
+    @field_validator("citation")
+    @classmethod
+    def valid_owner_citation(cls, value: EvidenceCitation) -> EvidenceCitation:
+        CitationInput(citation=value.citation, reason=value.reason, url=value.url)
+        return value
 
 
 class DeclarationInput(Model):

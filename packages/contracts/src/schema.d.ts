@@ -781,6 +781,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dividends/events/{event_id}/declaration-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Declaration Preview
+         * @description Compare explicit cited interpretations, not verified documents or income.
+         */
+        post: operations["preview_dividend_declaration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dividends/events/{event_id}/evidence-reviews": {
         parameters: {
             query?: never;
@@ -2980,6 +3000,120 @@ export interface components {
             unvalued_entries: number;
         };
         /**
+         * DeclarationClaim
+         * @description A cited interpretation of one physical event revision's declaration kind.
+         */
+        DeclarationClaim: {
+            /** @description A caller-supplied citation; its reason cannot contain a NUL character. */
+            citation: components["schemas"]["EvidenceCitation"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "DECLARED" | "ESTIMATED" | "UNKNOWN";
+            source?: components["schemas"]["DeclarationSourcePin"] | null;
+        };
+        /**
+         * DeclarationInput
+         * @description Explicit review input; neither its scope nor the citations have been authenticated.
+         */
+        DeclarationInput: {
+            /** Claims */
+            claims: components["schemas"]["DeclarationClaim"][];
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * Revision Id
+             * Format: uuid
+             */
+            revision_id: string;
+            /** Revision No */
+            revision_no: number;
+        };
+        /** DeclarationPreviewResult */
+        DeclarationPreviewResult: {
+            /** Claims */
+            claims: components["schemas"]["PublicDeclarationClaim"][];
+            /**
+             * Current Use Scope
+             * @constant
+             */
+            current_use_scope: "REVALIDATION_REQUIRED";
+            /**
+             * Document Verification
+             * @constant
+             */
+            document_verification: "NOT_ESTABLISHED";
+            /**
+             * Eligibility Scope
+             * @constant
+             */
+            eligibility_scope: "NOT_ESTABLISHED";
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * History Completeness
+             * @constant
+             */
+            history_completeness: "UNVERIFIED";
+            /**
+             * Payment Scope
+             * @constant
+             */
+            payment_scope: "NOT_ESTABLISHED";
+            /**
+             * Revision Id
+             * Format: uuid
+             */
+            revision_id: string;
+            /** Revision No */
+            revision_no: number;
+            /**
+             * Scope
+             * @constant
+             */
+            scope: "CITED_INPUT_ONLY";
+            /**
+             * Security Id
+             * Format: uuid
+             */
+            security_id: string;
+            /**
+             * Source Link Scope
+             * @constant
+             */
+            source_link_scope: "NOT_ESTABLISHED";
+            /**
+             * Source Visibility Scope
+             * @constant
+             */
+            source_visibility_scope: "OWNER_VISIBLE_V1_WHEN_PINNED";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "OWNER_REPORTED_DECLARED" | "OWNER_REPORTED_ESTIMATED" | "CONFLICT" | "UNKNOWN";
+        };
+        /**
+         * DeclarationSourcePin
+         * @description A caller-supplied observation pin, not a verified event association.
+         */
+        DeclarationSourcePin: {
+            /**
+             * Observation Id
+             * Format: uuid
+             */
+            observation_id: string;
+            /** Source Sha256 */
+            source_sha256: string;
+        };
+        /**
          * DirectReceiptCreate
          * @description A stable client receipt ID, explicit observed pins and a separate fence acknowledgment.
          */
@@ -3996,6 +4130,23 @@ export interface components {
             url: string | null;
             /** Url Withheld */
             url_withheld: boolean;
+        };
+        /**
+         * EvidenceCitation
+         * @description A local citation identity and user assertion, never a fetched/verified document.
+         */
+        EvidenceCitation: {
+            /** Citation */
+            citation: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reason */
+            reason: string;
+            /** Url */
+            url?: string | null;
         };
         /**
          * EvidenceReviewPage
@@ -6125,6 +6276,16 @@ export interface components {
              * @default false
              */
             url_withheld: boolean;
+        };
+        /** PublicDeclarationClaim */
+        PublicDeclarationClaim: {
+            citation: components["schemas"]["PublicCitation"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "DECLARED" | "ESTIMATED" | "UNKNOWN";
+            source: components["schemas"]["DeclarationSourcePin"] | null;
         };
         /**
          * ReceiptCreate
@@ -14451,6 +14612,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_TaxSettingRecord_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    preview_dividend_declaration: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": string;
+                "Idempotency-Key": string;
+                "If-Match": string;
+            };
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclarationInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclarationPreviewResult"];
                 };
             };
             /** @description Unauthorized */

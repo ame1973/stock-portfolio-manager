@@ -5,7 +5,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, Request
 from pydantic_core import PydanticSerializationError
-from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 import spm_api.dividend_candidates as suggestions
@@ -90,27 +89,10 @@ def suggest_pairs(
                 raise
             sources = []
             for pin in body.sources:
-                visible = con.execute(
-                    text("""
-                        SELECT 1 FROM dividend_observations o
-                        JOIN provider_observation_sightings sight
-                          ON sight.dividend_observation_id=o.id
-                        JOIN provider_runs r ON r.id=sight.run_id
-                        WHERE o.id=:id AND o.provenance_version=1
-                          AND r.owner_id=:owner AND r.provenance_version=1
-                          AND r.operation='DIVIDENDS' AND r.status='OK_WITH_DATA'
-                          AND r.security_id=o.security_id AND r.provider_id=o.provider_id
-                          AND r.origin_group=o.origin_group
-                        LIMIT 1
-                    """),
-                    {"id": str(pin.observation_id), "owner": str(auth.owner.id)},
-                ).first()
-                if visible is None:
+                source = service.owned_original_dividend(con, auth.owner.id, pin.observation_id)
+                if source is None:
                     _unchanged(raw, changes)
                     raise ApiError(404, "NOT_FOUND", "Source observation not found")
-                source = service.original_dividend(con, pin.observation_id)
-                if source is None:
-                    raise ValueError("Selected source is unavailable")
                 if (
                     source.security_id != body.security_id
                     or source.normalized_sha256 != pin.source_sha256
