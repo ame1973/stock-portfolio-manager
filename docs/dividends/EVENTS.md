@@ -396,6 +396,16 @@ Citation details and optional URLs remain private input; public responses
 withhold URL query strings and fragments. Run its isolated tests with
 `uv run pytest tests/test_dividend_declaration_assessment.py`.
 
+`select_reviews` also compares a supplied sequence of owner/revision-scoped review
+snapshots. Each snapshot replaces the previous selected claims; a later empty snapshot
+therefore produces `UNKNOWN` rather than silently reusing older claims. The selector
+checks all supplied successors before returning a historical selection or no match,
+including sequence, predecessor, identities, UTC time order and consistent original
+hashes for a repeated observation ID. It never reads the database, proves the chain is
+complete, authenticates an owner or verifies an audit or source association. This pure
+validation does not install a review writer, persistence or calendar classification.
+Run `uv run pytest tests/test_dividend_declaration_history.py` for its isolated checks.
+
 ## Protected declaration comparison preview
 
 `POST /api/v1/dividends/events/{event_id}/declaration-preview` compares explicit cited
