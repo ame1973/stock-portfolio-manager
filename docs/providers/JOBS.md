@@ -147,6 +147,48 @@ worker ID alone. Renewals never shorten a live lease or revive an expired token.
 Clock-regressed mutations are rejected; future-dated queue state is not reclaimed
 early. The dispatcher must supply a fresh server clock, never a client timestamp.
 
+### Investigating a changing system clock
+
+A time-conflict or history-unavailable response can have more than one cause. If
+it recurs, check the server's UTC clock, its time-synchronization service and the
+relevant retained history before retrying. A service reporting synchronization is
+not by itself proof that the clock did not step during an operation. Investigate
+with the host administrator; do not edit audit timestamps, remove chronological
+guards or assume an uncertain request did not commit. For an unchanged uncertain
+intent, follow the original operation's same-key retry instructions.
+
+The following read-only diagnostic samples the difference between the system
+realtime and monotonic clocks for approximately 65 monotonic seconds. It accesses
+neither the database nor provider credentials, and does not change either clock:
+
+```sh
+python3 -I - <<'PY'
+import datetime
+import time
+
+threshold = 250_000_000  # nanoseconds
+end = time.monotonic_ns() + 65_000_000_000
+previous = time.time_ns() - time.monotonic_ns()
+count = 0
+while time.monotonic_ns() < end:
+    time.sleep(0.1)
+    current = time.time_ns() - time.monotonic_ns()
+    delta = current - previous
+    previous = current
+    if abs(delta) >= threshold:
+        count += 1
+        observed = datetime.datetime.now(datetime.UTC).isoformat()
+        print(f"observed_utc={observed} offset_step_ns={delta}")
+print(f"sampled_steps={count}")
+PY
+```
+
+A reported step is a reason to investigate, not proof of which component caused
+it. No reported step means only that this sampling interval observed none: short
+steps may be missed, and the sample does not establish UTC accuracy, future clock
+stability or historical data integrity. Do not use this diagnostic to bypass a
+financial or audit check.
+
 A queued/unleased job can be cancelled immediately. A live leased/running job
 becomes CANCEL_REQUESTED; a new page commit is then forbidden. Its worker can
 acknowledge cancellation, or expiry recovery finishes cancellation after a crash.
