@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
@@ -61,6 +62,22 @@ from spm_api.trade_routes import router as trade_router
 from spm_api.transfer_routes import router as transfer_router
 
 
+class PortfolioApp(FastAPI):
+    def openapi(self) -> dict[str, Any]:
+        schema = super().openapi()
+        # Python 3.14 changed the default 422 phrase; preserve the published contract.
+        for path in schema["paths"].values():
+            for operation in path.values():
+                if isinstance(operation, dict):
+                    response = operation.get("responses", {}).get("422")
+                    if (
+                        isinstance(response, dict)
+                        and response.get("description") == "Unprocessable Content"
+                    ):
+                        response["description"] = "Unprocessable Entity"
+        return schema
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
 
@@ -72,7 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             app.state.engine.dispose()
 
-    app = FastAPI(
+    app = PortfolioApp(
         title="Stock Portfolio Manager 2.0 API",
         version=__version__,
         lifespan=lifespan,
