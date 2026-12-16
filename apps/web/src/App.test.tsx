@@ -60,7 +60,7 @@ describe("financial workspace navigation", () => {
     vi.spyOn(api, "GET").mockImplementation(async path => ({ data: path === "/api/v1/health/ready" ? { status: "ready" } : { items: [], next_cursor: null }, response: new Response() }));
   }
 
-  it("has eight working desktop destinations and exactly five mobile destinations with labelled collapsed icons", async () => {
+  it("has nine working desktop destinations and exactly five mobile destinations with labelled collapsed icons", async () => {
     // Load the real lazy route before measuring navigation, independently of Vite's cold transform time.
     await import("./features/ledger/TradesPage");
     reads();
@@ -68,9 +68,10 @@ describe("financial workspace navigation", () => {
     await screen.findByText("已連線，資料庫已就緒");
     const desktop = screen.getByRole("navigation", { name: "主要導覽" });
     const mobile = screen.getByRole("navigation", { name: "手機主要導覽" });
-    expect(within(desktop).getAllByRole("link")).toHaveLength(8);
+    expect(within(desktop).getAllByRole("link")).toHaveLength(9);
     expect(within(mobile).getAllByRole("link")).toHaveLength(5);
     expect(within(mobile).getByRole("link", { name: "股息事件" })).toHaveAttribute("href", "/dividends");
+    expect(within(mobile).getByRole("link", { name: "已記錄持倉" })).toHaveAttribute("href", "/portfolio");
     expect(within(desktop).getByRole("link", { name: "服務連線" })).toHaveAttribute("aria-current", "page");
     fireEvent.click(screen.getByRole("button", { name: "收合導覽" }));
     expect(screen.getByRole("button", { name: "展開導覽" })).toHaveAttribute("aria-expanded", "false");
@@ -99,6 +100,18 @@ describe("financial workspace navigation", () => {
     await screen.findByRole("heading", { name: "交易紀錄" });
     fireEvent.click(screen.getByRole("link", { name: "核對企業行動" }));
     expect(await screen.findByRole("heading", { name: "企業行動" })).toBeVisible();
+  });
+
+  it("opens holdings from mobile and keeps stock transfers reachable", async () => {
+    await Promise.all([import("./features/holdings/HoldingsPage"), import("./features/ledger/TransferPage")]);
+    reads();
+    renderApp("/transactions");
+    await screen.findByRole("heading", { name: "交易紀錄" });
+    const mobile = screen.getByRole("navigation", { name: "手機主要導覽" });
+    fireEvent.click(within(mobile).getByRole("link", { name: "已記錄持倉" }));
+    expect(await screen.findByRole("heading", { name: "已記錄持倉" })).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name: "記錄股票轉倉" }));
+    expect(await screen.findByRole("heading", { name: "股票轉倉" })).toBeVisible();
   });
 
   it("opens the secondary candidate workspace without adding a mobile destination", async () => {

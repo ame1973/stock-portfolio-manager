@@ -2,7 +2,7 @@
 
 A self-hosted portfolio ledger for Hong Kong and US securities, designed for a single owner with multiple brokerage accounts. Monetary values use exact decimal arithmetic and historical exchange rates, not floating-point estimates.
 
-> **Development status:** authentication, master-data management, trade/cash/expense/transfer APIs, corporate-action terms, opening-cash corrections, native-wallet balance reads, source-only job enqueue/read/cancel, provider diagnostics, and exact observation read APIs are implemented. Responsive financial browser workflows include server-paginated desktop tables, versioned side-panel/full-screen editors, and accessible navigation. The source workspace at `/data-center` provides local/recorded diagnostics, exact observations, explicit source-only queueing, job progress/cancellation and owned schedules. Reauthenticated provider policies, private credential import, explicit owner-scoped runtime selection and responsive settings at `/settings/providers` are implemented; imports remain disabled until separately enabled. Protected cited-source creation, responsive quotation forms and owner-scoped split-basis declaration APIs are implemented. The `/dividends` workspace shows retained event decisions, independently loaded rejection state and paginated histories, and provides reauthenticated manual event creation, revision, override, acceptance, rejection and withdrawal. The linked `/dividends/candidates` page shows candidate terms, source associations and revision comparisons, permits explicit create/revise decisions with manually entered or explicitly selected source IDs and hashes, and provides reauthenticated creation of a distinct event from a complete candidate. The event workspace also permits explicit association with a selected existing event and rejection resolution, plus account tax/fee estimate selections, histories and reauthenticated explicit setting forms. It also provides explicitly confirmed, unverified recorded-projection history and writing, with the event-revision fence described below, and a reauthenticated receipt form when an existing legacy entitlement is available. The source-observation workspace also supports explicit cited split-basis declaration creation. A private recorded-holdings API now replays one portfolio/security across its accounts, with unverified-history and action-review safeguards; the holdings browser is not yet implemented. Authenticated economic projections, receipt reconciliation, valuations, and encrypted offline/backup features remain under development. Unallocated corporate actions remain explicit reviews, not successful valuations. This is not a complete portfolio application or a production release. No live provider coverage or target NAS validation is claimed.
+> **Development status:** authentication, master-data management, trade/cash/expense/transfer APIs, corporate-action terms, opening-cash corrections, native-wallet balance reads, source-only job enqueue/read/cancel, provider diagnostics, and exact observation read APIs are implemented. Responsive financial browser workflows include server-paginated desktop tables, versioned side-panel/full-screen editors, and accessible navigation. The source workspace at `/data-center` provides local/recorded diagnostics, exact observations, explicit source-only queueing, job progress/cancellation and owned schedules. Reauthenticated provider policies, private credential import, explicit owner-scoped runtime selection and responsive settings at `/settings/providers` are implemented; imports remain disabled until separately enabled. Protected cited-source creation, responsive quotation forms and owner-scoped split-basis declaration APIs are implemented. The `/dividends` workspace shows retained event decisions, independently loaded rejection state and paginated histories, and provides reauthenticated manual event creation, revision, override, acceptance, rejection and withdrawal. The linked `/dividends/candidates` page shows candidate terms, source associations and revision comparisons, permits explicit create/revise decisions with manually entered or explicitly selected source IDs and hashes, and provides reauthenticated creation of a distinct event from a complete candidate. The event workspace also permits explicit association with a selected existing event and rejection resolution, plus account tax/fee estimate selections, histories and reauthenticated explicit setting forms. It also provides explicitly confirmed, unverified recorded-projection history and writing, with the event-revision fence described below, and a reauthenticated receipt form when an existing legacy entitlement is available. The source-observation workspace also supports explicit cited split-basis declaration creation. A private recorded-holdings API and responsive `/portfolio` browser replay one selected portfolio/security across its accounts, with unverified-history and action-review safeguards. Authenticated economic projections, receipt reconciliation, valuations, and encrypted offline/backup features remain under development. Unallocated corporate actions remain explicit reviews, not successful valuations. This is not a complete portfolio application or a production release. No live provider coverage or target NAS validation is claimed.
 
 ## Local development
 
@@ -133,7 +133,7 @@ No facts, cash entries, audit records or projections are written by this endpoin
   restart from the first page. Do not treat the token as an authorization grant or
   store it persistently. Results and token are private and the response is `no-store`.
 
-This is an API foundation, not a holdings browser, quote, live valuation, complete
+Neither this API nor the holdings browser supplies a quote, live valuation, complete
 ledger assertion, portfolio NAV or release-readiness claim. No database migration is
 needed for this read. The endpoint currently replays the complete selected security's
 recorded account history for each page; representative large-history performance has
@@ -320,6 +320,33 @@ The interface defaults to Traditional Chinese and follows the operating system's
 6. Use a security's detail link to manage dated identifiers and provider symbols. Period corrections require a reason and the version read by the browser. Yahoo and yfinance belong to the same source family, not independent corroboration.
 7. Open `/settings/security` to reauthenticate, change the password, or revoke a listed session. Changing the password revokes all sessions, including the current one, and returns to login.
 
+### Recorded holdings browser
+
+Open **已記錄持倉** (`/portfolio`) in desktop or mobile navigation. Select a portfolio
+and a security using their bounded search controls; each view covers **one selected
+security**, not an automatic portfolio-wide inventory. Search more specifically if a
+picker reports more than 100 matches. Archived accounts with recorded facts remain
+readable. The optional effective date defaults to the security market's current date;
+previous dates replay currently corrected facts, not an audit-time snapshot.
+
+The browser shows the server's decimal strings for each recorded account: quantity,
+remaining locked historical HKD cost, average historical cost and realized trade P&L.
+Closed positions can retain realized P&L; their average cost is not applicable. It
+never adds accounts, rounds financial values, invents current quotes, or presents NAV.
+Recorded history remains unverified, and an empty result is not proof of zero actual
+holdings. A review-required or inconsistent result withholds all financial numbers for
+the selected scope and links to the relevant records for review.
+
+Account pages are bounded to 25 rows and use the API's session-bound snapshot header.
+If the history changes while paging, restart from the first page. During loading,
+network errors, offline pauses or failed refreshes, previously read numbers are hidden
+rather than presented as current; retry explicitly. Selection, dates, snapshot tokens
+and pages stay in authenticated memory, not in the browser address bar or persistent
+browser storage. The API request necessarily includes the selected IDs and effective
+date; its snapshot token is sent in a header. The browser currently requires the owner
+to choose a security and does not discover all held securities automatically. Manual
+quote/FX valuation is still under development.
+
 ### Responsive financial workspace
 
 - At widths of 1024px and above, financial facts use a TanStack Table with the server's bounded date/ID page. Counts refer only to that page, not all records. Financial strings are never sorted, rounded or totalled in the browser. Expand **查看原值與操作** to inspect the original detail and its permitted actions.
@@ -327,7 +354,7 @@ The interface defaults to Traditional Chinese and follows the operating system's
 - Initial editor focus is **關閉編輯**. Tab/Shift+Tab stays within the modal. Cancel or Escape discards that unsaved form, without submitting or persisting a draft; outside clicks do not discard it. During submission, closing is blocked until the response arrives. A lost response does not prove that the server failed to commit: reconcile before changing intent.
 - Cancellation returns focus to the observed control when usable, otherwise to stable page content. Confirmed success returns to a stable create/opening/completeness control where available; an in-progress refresh may require the same content fallback. No success is displayed before the server confirms it.
 - Date/reference/history filters have individually removable chips. Filters, literal search, server cursor stacks and balance-view dates survive route changes only within the authenticated in-memory workspace. Reloading, logout or session expiry clears them. They are not automatically written to URLs, local/session storage or an offline database. Existing account-scoped journal links still explicitly include their account ID.
-- The collapsible desktop sidebar links only to implemented destinations, including the data center. The five-item mobile bar opens trades, native cash, stock transfers, corporate actions and settings; open the data center through its Settings link. The product link opens service status. Canonical-income and valuation destinations are not represented by fake pages.
+- The collapsible desktop sidebar links only to implemented destinations, including the data center. The five-item mobile bar opens recorded holdings, trades, native cash, dividend events and settings; stock transfers remain reachable from holdings or trades, and the data center from its Settings link. The product link opens service status. Canonical-income and valuation destinations are not represented by fake pages.
 
 ### Source diagnostics, observations and job controls
 

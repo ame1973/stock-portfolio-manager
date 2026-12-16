@@ -25,6 +25,22 @@ Generate executable OpenAPI and TypeScript with `npm run generate:contracts`. Co
 
 Use Alembic for schema changes. Include empty-database upgrade, repeat-upgrade, integrity, foreign-key, and rollback/failure tests. Never call `create_all` at application startup.
 
+## Isolated holdings browser test
+
+After installing the locked dependencies and building the frontend, run:
+
+```sh
+npm run build
+node tests/e2e/holdings/check.mjs
+```
+
+The runner requires Node 24, the project's `.venv` and an installed Playwright Chromium
+browser. It starts the actual API and built SPA on loopback with a new private synthetic
+SQLite database, exercises recorded trades and holdings at 360, 768 and 1440 pixels,
+and checks review, retry, privacy and logout. It does not contact a provider or NAS and
+is not a substitute for the full release or target-environment gates. Browser traces,
+videos, screenshots and private failure details are disabled for this fixture.
+
 ## Private material
 
 Never commit credentials, `.env`, database files, backups, brokerage data, `dev/`, or local development/assistant notes. Use synthetic data for tests. Provider live tests need explicit permission and valid licensing; absent credentials must be reported as not tested.

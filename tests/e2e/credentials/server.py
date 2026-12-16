@@ -41,6 +41,7 @@ app.mount("/assets", StaticFiles(directory=build / "assets"), name="fixture-buil
 
 
 @app.get("/", include_in_schema=False)
+@app.get("/portfolio", include_in_schema=False)
 @app.get("/transactions", include_in_schema=False)
 @app.get("/corporate-actions", include_in_schema=False)
 @app.get("/dividends", include_in_schema=False)

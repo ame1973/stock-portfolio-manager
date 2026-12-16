@@ -14,6 +14,7 @@ const SecurityDetailPage = lazy(() => import("./features/settings/SecurityDetail
 const SecuritySettingsPage = lazy(() => import("./features/settings/SecuritySettingsPage").then(module => ({ default: module.SecuritySettingsPage })));
 const ProviderSettingsPage = lazy(() => import("./features/settings/ProviderPages").then(module => ({ default: module.ProviderSettingsPage })));
 const ProviderSettingsDetailPage = lazy(() => import("./features/settings/ProviderPages").then(module => ({ default: module.ProviderSettingsDetailPage })));
+const HoldingsPage = lazy(() => import("./features/holdings/HoldingsPage").then(module => ({ default: module.HoldingsPage })));
 const TradesPage = lazy(() => import("./features/ledger/TradesPage").then(module => ({ default: module.TradesPage })));
 const BookingPage = lazy(() => import("./features/ledger/BookingPage").then(module => ({ default: module.BookingPage })));
 const AccountCashPage = lazy(() => import("./features/ledger/AccountCashPage").then(module => ({ default: module.AccountCashPage })));
@@ -32,6 +33,7 @@ const ScheduleDetailPage = lazy(() => import("./features/sources/SchedulesPage")
 
 const navigation = [
   { to: "/", label: "服務連線", icon: "M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10" },
+  { to: "/portfolio", label: "已記錄持倉", icon: "M4 5h16v14H4V5Zm3 9 3-3 3 2 4-5M7 17h10" },
   { to: "/transactions", label: "交易紀錄", icon: "M4 5h16M4 12h10M4 19h16m-3-10 3 3-3 3" },
   { to: "/cash", label: "現金帳", icon: "M3 5h18v15H3V5Zm12 5h6v5h-6v-5ZM7 5V3h11v2" },
   { to: "/dividends", label: "股息事件", icon: "M12 3v18M16 7.5c0-1.5-1.8-2.5-4-2.5S8 6 8 7.5 9.8 10 12 10s4 1 4 3-1.8 3-4 3-4-1-4-3M4 21h16" },
@@ -86,6 +88,7 @@ function SignedInApp({ session }: { session: AuthSession }) {
         <main id="content" ref={main} tabIndex={-1} className="min-w-0 flex-1 py-8 focus:outline-none sm:py-10">
           <Suspense fallback={<p role="status">正在載入工作區…</p>}><Routes>
             <Route path="/" element={<ServiceStatus />} />
+            <Route path="/portfolio" element={<HoldingsPage />} />
             <Route path="/transactions" element={<TradesPage />} />
             <Route path="/dividends" element={<DividendEventsPage />} />
             <Route path="/dividends/candidates" element={<DividendCandidatesPage />} />
@@ -124,7 +127,7 @@ function SignedInApp({ session }: { session: AuthSession }) {
       </div>
     </div>
     <nav aria-label="手機主要導覽" className="mobile-workspace-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-surface lg:hidden">
-      {navigation.filter(item => item.to !== "/" && item.to !== "/data-center" && item.to !== "/corporate-actions").map(item => <NavLink key={item.to} to={item.to} aria-label={item.label} className="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-xs aria-[current=page]:bg-muted aria-[current=page]:font-semibold aria-[current=page]:text-primary"><NavIcon path={item.icon} /><span>{item.label}</span></NavLink>)}
+      {navigation.filter(item => item.to !== "/" && item.to !== "/data-center" && item.to !== "/corporate-actions" && item.to !== "/transfers").map(item => <NavLink key={item.to} to={item.to} aria-label={item.label} className="flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-xs aria-[current=page]:bg-muted aria-[current=page]:font-semibold aria-[current=page]:text-primary"><NavIcon path={item.icon} /><span>{item.label}</span></NavLink>)}
     </nav>
   </div></ViewContext>;
 }
