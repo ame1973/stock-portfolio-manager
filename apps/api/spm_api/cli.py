@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import sqlite3
+from contextlib import closing
 from uuid import uuid4
 
 from alembic import command
@@ -24,7 +25,8 @@ def migrate(settings: Settings) -> None:
         fcntl.flock(lock, fcntl.LOCK_EX)
         db_path = settings.database_path
         if db_path.exists() and db_path.stat().st_size:
-            with sqlite3.connect(db_path) as source:
+            # sqlite3's transaction context does not close the connection.
+            with closing(sqlite3.connect(db_path)) as source, source:
                 if source.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                     raise RuntimeError("DB_INTEGRITY_FAILED")
                 if source.execute("PRAGMA foreign_key_check").fetchall():
@@ -43,7 +45,7 @@ def migrate(settings: Settings) -> None:
                 # This local rollback snapshot is not a portable disaster-recovery backup.
                 snapshot = settings.data_dir / f"pre-migration-{uuid4()}.sqlite3"
                 snapshot.touch(mode=0o600, exist_ok=False)
-                with sqlite3.connect(snapshot) as destination:
+                with closing(sqlite3.connect(snapshot)) as destination, destination:
                     source.backup(destination)
                     if destination.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                         raise RuntimeError("MIGRATION_SNAPSHOT_FAILED")

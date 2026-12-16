@@ -3,6 +3,7 @@
 import sqlite3
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from threading import Barrier, Event
 from typing import Any
@@ -217,7 +218,7 @@ def test_cli_backup_preserves_prior_origin_before_upgrade(
     migrate(settings)
     backups = list(settings.data_dir.glob("pre-migration-*.sqlite3"))
     assert len(backups) == 1 and backups[0].stat().st_mode & 0o777 == 0o600
-    with sqlite3.connect(f"file:{backups[0]}?mode=ro", uri=True) as con:
+    with closing(sqlite3.connect(f"file:{backups[0]}?mode=ro", uri=True)) as con:
         assert con.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
         for table, rows in before.items():
@@ -237,7 +238,7 @@ def test_cli_refusal_retains_prior_database_and_private_backup(
     assert database_snapshot(engine) == before and schema(engine) == definitions
     backups = list(settings.data_dir.glob("pre-migration-*.sqlite3"))
     assert len(backups) == 1 and backups[0].stat().st_mode & 0o777 == 0o600
-    with sqlite3.connect(f"file:{backups[0]}?mode=ro", uri=True) as con:
+    with closing(sqlite3.connect(f"file:{backups[0]}?mode=ro", uri=True)) as con:
         assert con.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
         assert con.execute("SELECT version_num FROM alembic_version").fetchone() == (PREVIOUS,)

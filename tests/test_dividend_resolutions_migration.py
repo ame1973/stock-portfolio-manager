@@ -1,6 +1,7 @@
 """Rejection-resolution migration preserves history and keeps SQL publication fenced."""
 
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -92,7 +93,7 @@ def test_cli_backup_is_the_exact_private_pre_upgrade_snapshot(
     migrate(settings)
     backups = list(settings.data_dir.glob("pre-migration-*.sqlite3"))
     assert len(backups) == 1 and backups[0].stat().st_mode & 0o777 == 0o600
-    with sqlite3.connect(f"file:{backups[0]}?mode=ro", uri=True) as con:
+    with closing(sqlite3.connect(f"file:{backups[0]}?mode=ro", uri=True)) as con:
         assert con.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
         for table, rows in before.items():

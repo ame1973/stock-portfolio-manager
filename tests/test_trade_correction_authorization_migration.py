@@ -2,6 +2,7 @@
 
 import sqlite3
 from collections.abc import Iterator
+from contextlib import closing
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Literal
@@ -222,7 +223,7 @@ def test_cli_upgrade_preserves_a_private_exact_rollback_snapshot(
     migrate(settings)
     snapshots = list(settings.data_dir.glob("pre-migration-*.sqlite3"))
     assert len(snapshots) == 1 and snapshots[0].stat().st_mode & 0o777 == 0o600
-    with sqlite3.connect(f"file:{snapshots[0]}?mode=ro", uri=True) as con:
+    with closing(sqlite3.connect(f"file:{snapshots[0]}?mode=ro", uri=True)) as con:
         assert con.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
         for table, rows in before.items():
