@@ -43,6 +43,18 @@ or result is added to financial history. It does not contact a provider or NAS a
 is not a substitute for the full release or target-environment gates. Browser traces,
 videos, screenshots and private failure details are disabled for this fixture.
 
+## Isolated manual dividend journey
+
+After building the frontend and installing the project's `.venv` and Playwright Chromium,
+run `node tests/e2e/dividend-events/manual-journey.check.mjs` with Node 24. The fixture
+uses a new private synthetic SQLite database and loopback server. It seeds master data
+through protected APIs, then uses the browser to create a manual dividend event, record
+and void a direct receipt, and follow the selected account to its cash wallet. It verifies
+no automatic payment on a past pay date, exact original and reversal cash with retained
+historical FX, idempotent retries, audit records, the event-revision fence, privacy and
+logout. It does not contact a provider or NAS and is not the full release journey.
+Private failure diagnostics, traces, videos and screenshots remain disabled.
+
 ## Private material
 
 Never commit credentials, `.env`, database files, backups, brokerage data, `dev/`, or local development/assistant notes. Use synthetic data for tests. Provider live tests need explicit permission and valid licensing; absent credentials must be reported as not tested.

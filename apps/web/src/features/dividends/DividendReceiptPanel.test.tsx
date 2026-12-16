@@ -1,5 +1,6 @@
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { api, type components } from "@spm/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { DividendReceiptPanel } from "./DividendReceiptPanel";
@@ -27,7 +28,7 @@ function reads(value: unknown = { items: [receipt], next_cursor: null }) {
 }
 function renderPanel() {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={cache}><DividendReceiptPanel event={event} /></QueryClientProvider>);
+  render(<QueryClientProvider client={cache}><MemoryRouter><DividendReceiptPanel event={event} /></MemoryRouter></QueryClientProvider>);
   return cache;
 }
 async function selectAccount() { fireEvent.click(await screen.findByRole("button", { name: `選擇收款紀錄帳戶 ${account.name}` })); }
@@ -38,7 +39,7 @@ describe("recorded dividend receipt history", () => {
       entitlement_id: null, revision_id: event.current_revision_id, revision_no: event.version, version: "1", audit_scope: "RECORDED_AUDIT_MATCHED_ONLY",
       recorded_amount: "9223372036854.775807", fx_rate_hkd: null, received_hkd: null, recorded_tax: null };
     const get = reads({ items: [direct, receipt], next_cursor: null }); const post = vi.spyOn(api, "POST"); const onVoid = vi.fn();
-    render(<DividendReceiptPanel event={event} onVoid={onVoid} />); await selectAccount();
+    render(<MemoryRouter><DividendReceiptPanel event={event} onVoid={onVoid} /></MemoryRouter>); await selectAccount();
     const panel = await screen.findByRole("region", { name: "帳戶收款紀錄歷史" });
     expect(await within(panel).findByText(/直接關聯事件與帳戶/)).toBeVisible(); expect(panel).toHaveTextContent("9223372036854.775807");
     expect(panel).toHaveTextContent("保留稽核記錄相符，付款仍未驗證"); expect(panel).toHaveTextContent("歷史稽核及付款均未驗證");
@@ -69,6 +70,20 @@ describe("recorded dividend receipt history", () => {
     expect(panel).toHaveTextContent("稅費欄位僅為已記錄數值，不代表已確認扣款");
     expect(post).not.toHaveBeenCalled(); expect(cache.getQueryCache().getAll()).toHaveLength(0);
     expect(localStorage.length + sessionStorage.length).toBe(0);
+  });
+
+  it("links only the explicitly selected account to its separately read cash view", async () => {
+    const other = { ...account, id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", name: "Synthetic other account" };
+    const get = reads({ items: [], next_cursor: null });
+    get.mockImplementation(async request => request === "/api/v1/accounts" ? reply({ items: [account, other], next_cursor: null }) : reply({ items: [], next_cursor: null }));
+    const post = vi.spyOn(api, "POST"); renderPanel();
+    expect(screen.queryByRole("link", { name: "查看此帳戶現金與期初" })).not.toBeInTheDocument();
+    await selectAccount();
+    expect(screen.getByRole("link", { name: "查看此帳戶現金與期初" })).toHaveAttribute("href", `/cash/accounts/${account.id}`);
+    expect(screen.getByText(/已記錄原幣淨額不代表已確認的實際餘額/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: `選擇收款紀錄帳戶 ${other.name}` }));
+    expect(screen.getByRole("link", { name: "查看此帳戶現金與期初" })).toHaveAttribute("href", `/cash/accounts/${other.id}`);
+    expect(post).not.toHaveBeenCalled(); expect(localStorage.length + sessionStorage.length).toBe(0);
   });
 
   it("keeps unknown tax distinct from an explicitly recorded zero fee", async () => {
@@ -188,7 +203,7 @@ describe("recorded dividend receipt history", () => {
       });
       return reply({ items: [], next_cursor: null });
     });
-    const onWrite = vi.fn(); render(<DividendReceiptPanel event={event} onWrite={onWrite} />);
+    const onWrite = vi.fn(); render(<MemoryRouter><DividendReceiptPanel event={event} onWrite={onWrite} /></MemoryRouter>);
     await selectAccount(); fireEvent.click(screen.getByRole("button", { name: "準備直接記錄收款" }));
     await waitFor(() => expect(deliver).toBeTypeOf("function"));
     const name = change === "account" ? `選擇收款紀錄帳戶 ${other.name}` : change === "legacy" ? "準備記錄收款" : "收合直接收款準備";

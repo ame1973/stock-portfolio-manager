@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { api } from "@spm/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { DividendReceiptPanel } from "./DividendReceiptPanel";
@@ -19,7 +20,7 @@ function setup() {
     throw new Error("Unexpected private read");
   });
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = render(<QueryClientProvider client={cache}><DividendReceiptPanel event={event} /></QueryClientProvider>);
+  const view = render(<QueryClientProvider client={cache}><MemoryRouter><DividendReceiptPanel event={event} /></MemoryRouter></QueryClientProvider>);
   const comparisonCalls = () => (get.mock.calls as unknown as [string][]).filter(([path]) => path === comparisonPath);
   return { get, comparisonCalls, cache, ...view };
 }
@@ -75,7 +76,7 @@ describe("reconciliation in recorded receipt history", () => {
       if (request === "/api/v1/dividends/events/{event_id}/accounts/{account_id}/receipts/inputs") return reply(receiptInputs);
       throw new Error("Unexpected private read");
     });
-    render(<DividendReceiptPanel event={event} onWrite={vi.fn()} />);
+    render(<MemoryRouter><DividendReceiptPanel event={event} onWrite={vi.fn()} /></MemoryRouter>);
     await select(); fireEvent.click(screen.getByRole("button", { name: "比較已記錄金額" }));
     fireEvent.click(screen.getByRole("button", { name: "準備記錄收款" }));
     expect(await screen.findByText(/已記錄收款金額少於/)).toBeVisible();
@@ -88,7 +89,7 @@ describe("reconciliation in recorded receipt history", () => {
     fireEvent.click(screen.getByRole("button", { name: "比較已記錄金額" }));
     expect(await screen.findByText(/已記錄收款金額少於/)).toBeVisible();
     const previous = comparisonCalls().length;
-    rerender(<QueryClientProvider client={cache}><DividendReceiptPanel event={event} comparisonRefresh={1} /></QueryClientProvider>);
+    rerender(<QueryClientProvider client={cache}><MemoryRouter><DividendReceiptPanel event={event} comparisonRefresh={1} /></MemoryRouter></QueryClientProvider>);
     await waitFor(() => expect(comparisonCalls().length).toBeGreaterThan(previous));
     expect(await screen.findByText(/已記錄收款金額少於/)).toBeVisible();
   });
@@ -98,7 +99,7 @@ describe("reconciliation in recorded receipt history", () => {
     fireEvent.click(screen.getByRole("button", { name: "比較已記錄金額" }));
     expect(await screen.findByText(/已記錄收款金額少於/)).toBeVisible();
     const previous = comparisonCalls().length;
-    rerender(<QueryClientProvider client={cache}><DividendReceiptPanel event={event} refresh={1} /></QueryClientProvider>);
+    rerender(<QueryClientProvider client={cache}><MemoryRouter><DividendReceiptPanel event={event} refresh={1} /></MemoryRouter></QueryClientProvider>);
     await waitFor(() => expect(comparisonCalls().length).toBeGreaterThan(previous));
     expect(await screen.findByText(/已記錄收款金額少於/)).toBeVisible();
   });

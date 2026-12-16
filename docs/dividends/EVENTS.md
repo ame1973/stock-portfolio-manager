@@ -2907,7 +2907,11 @@ available on a valid mixed page; it never routes a legacy ID into the direct cor
 ## Record a direct receipt in the browser
 
 From the event's account receipt records, explicitly select an account, expand **prepare direct
-receipt entry**, and review the private current-input snapshot. This is separate from legacy
+receipt entry**, and review the private current-input snapshot. The selected-account **cash and
+opening balance** link opens that account's separately read native-currency wallet, where the
+recorded cash effect can be inspected. An unknown actual balance is not a confirmed zero or bank
+balance. Returning to the event and selecting its account again shows the retained receipt history.
+This is separate from legacy
 entitlement selection: no entitlement or projection is required or created, and no cash, currency
 or FX default is supplied. Changing the account, collapsing preparation or opening legacy
 preparation aborts the read. Failed, paused, mismatched, archived, withdrawn, rejected or exhausted

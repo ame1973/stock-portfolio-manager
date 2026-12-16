@@ -1,5 +1,6 @@
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { api } from "@spm/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { DividendReceiptPanel } from "./DividendReceiptPanel";
@@ -20,7 +21,7 @@ function reads() {
 }
 function show() {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } }); const onVoid = vi.fn();
-  render(<QueryClientProvider client={cache}><DividendReceiptPanel event={event} onVoid={onVoid} /></QueryClientProvider>);
+  render(<QueryClientProvider client={cache}><MemoryRouter><DividendReceiptPanel event={event} onVoid={onVoid} /></MemoryRouter></QueryClientProvider>);
   return { cache, onVoid };
 }
 async function chooseAccount() { fireEvent.click(await screen.findByRole("button", { name: `選擇收款紀錄帳戶 ${account.name}` })); }

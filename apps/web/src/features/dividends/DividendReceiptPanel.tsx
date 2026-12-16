@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { api, type components } from "@spm/contracts";
+import { Link } from "react-router";
 import { Button } from "../../components/ui/button";
 import { checked, failureMessage } from "../../lib/api";
 import { usePageState } from "../settings/data";
@@ -104,6 +105,8 @@ export function DividendReceiptPanel({ event: observed, onWrite, onVoid, writeDi
     <p className="break-all text-sm leading-7 text-secondary">固定事件 {event.id}；版本 {event.version}；實體修訂 {event.current_revision_id}。查閱不會建立或作廢任何紀錄。</p>
     <DividendAccountPicker purpose="收款紀錄" selected={account} onSelect={value => { setAccount(value); setComparing(false); setPreparing(null); }} />
     {account && <><p className="break-all text-sm">所選帳戶：{account.name}；{account.id}。</p>
+      <div className="grid gap-1 text-sm leading-7"><Link to={`/cash/accounts/${account.id}`} className="inline-flex min-h-11 w-fit items-center text-primary underline underline-offset-4">查看此帳戶現金與期初</Link>
+        <p className="text-secondary">現金頁會另外讀取帳戶資料；已記錄原幣淨額不代表已確認的實際餘額。</p></div>
       <History key={`receipt-history:${event.id}:${event.current_revision_id}:${event.version}:${account.id}:${refresh}`} event={event} account={account} onVoid={onVoid} disabled={writeDisabled} />
       <div><Button type="button" variant="outline" aria-expanded={comparing} onClick={() => setComparing(value => !value)}>{comparing ? "收合金額比較" : "比較已記錄金額"}</Button></div>
       {comparing && <DividendReconciliationPanel key={`reconciliation:${event.id}:${event.current_revision_id}:${event.version}:${account.id}:${refresh}:${comparisonRefresh}`} event={event} account={account} />}
