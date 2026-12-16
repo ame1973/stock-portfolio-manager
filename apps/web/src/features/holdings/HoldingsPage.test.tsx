@@ -62,7 +62,7 @@ describe("recorded holdings browser", () => {
     expect(within(card).getByText(`HKD ${holding.average_cost_hkd}`)).toBeVisible();
     expect(within(card).getByText(`HKD ${holding.realized_hkd}`)).toBeVisible();
     expect(await within(card).findByText(account.name)).toBeVisible();
-    expect(screen.getByText(/帳簿完整性未驗證；此處沒有市價/)).toBeVisible();
+    expect(screen.getByText(/帳簿完整性未驗證；此處不含市價/)).toBeVisible();
     expect(screen.getByText(/有效日期：2026-01-05/)).toBeVisible();
     expect(within(card).getByRole("link", { name: "查看此帳戶現金與期初" })).toHaveAttribute("href", `/cash/accounts/${account.id}`);
     const calls = get.mock.calls as unknown as [string, Options][];
@@ -304,4 +304,43 @@ it("reselecting the same recorded security refreshes its holding instead of show
   fireEvent.click(choice);
   expect(await screen.findByText("5.00000000")).toBeVisible();
   expect(screen.queryByText(holding.quantity!)).not.toBeInTheDocument();
+});
+
+
+it("hides the preview while refreshing, preserves its draft, and clears it on scope change", async () => {
+  let count = 0;
+  let finishRefresh: ((value: ReturnType<typeof reply<Schemas["PortfolioSecurityHoldings"]>>) => void) | undefined;
+  reads(async options => {
+    count++;
+    if (count === 2) return new Promise(resolve => { finishRefresh = resolve; });
+    return reply({ ...base, as_of: options.params.query.as_of ?? base.as_of });
+  });
+  renderUI(); await choose();
+  fireEvent.change(await screen.findByLabelText("手動每股報價"), { target: { value: "121.25" } });
+  fireEvent.change(screen.getByLabelText("報價來源"), { target: { value: "Synthetic source" } });
+  fireEvent.click(screen.getByRole("button", { name: "從第一頁重新讀取" }));
+  await waitFor(() => expect(finishRefresh).toBeDefined());
+  expect(screen.queryByLabelText("手動每股報價")).not.toBeInTheDocument();
+  finishRefresh?.(reply({ ...base, snapshot_token: "c".repeat(64) }));
+  expect(await screen.findByLabelText("手動每股報價")).toHaveValue("121.25");
+  expect(screen.getByLabelText("報價來源")).toHaveValue("Synthetic source");
+  fireEvent.change(screen.getByLabelText("持倉生效日（留空使用市場今日）"), { target: { value: "2026-01-04" } });
+  expect(await screen.findByLabelText("手動每股報價")).toHaveValue("");
+  expect(screen.getByLabelText("報價來源")).toHaveValue("");
+});
+
+
+it("clears the valuation draft when restarting from a later account page", async () => {
+  const first = { ...base, next_after_account_id: account.id };
+  const second = { ...base, items: [{ ...holding, account_id: secondAccount.id, quantity: "2.00000000" }] };
+  reads(async options => reply(options.params.query.after_account_id ? second : first));
+  renderUI(); await choose(); await screen.findByText(holding.quantity!);
+  fireEvent.change(screen.getByLabelText("手動每股報價"), { target: { value: "121" } });
+  fireEvent.click(screen.getByRole("button", { name: "下一頁持倉" }));
+  expect(await screen.findByText("2.00000000")).toBeVisible();
+  expect(screen.getByLabelText("手動每股報價")).toHaveValue("");
+  fireEvent.change(screen.getByLabelText("手動每股報價"), { target: { value: "122" } });
+  fireEvent.click(screen.getByRole("button", { name: "從第一頁重新讀取" }));
+  expect(await screen.findByText(holding.quantity!)).toBeVisible();
+  expect(screen.getByLabelText("手動每股報價")).toHaveValue("");
 });

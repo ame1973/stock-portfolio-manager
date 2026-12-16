@@ -30,9 +30,9 @@ try {
     child.once("close", (code, signal) => done({ code, signal, output: Buffer.concat(chunks).toString() }));
   });
   if (result.code !== 0 || result.signal || !result.output.includes("1 passed, 0 failed")) throw new Error("PRIVATE_BROWSER_FAILED");
-  console.log("PASS isolated holdings browser: real trade replay, responsive layouts, review, retry and logout");
+  console.log("PASS isolated holdings browser: real trade replay, responsive layouts, manual valuations, review, retry and logout");
 } catch {
-  const stages = new Set(["SETUP", "SEED", "RESPONSIVE", "FAILURE", "REVIEW", ...[360, 768, 1440].flatMap(width => ["NAV", "SELECT", "VALUES"].map(part => `VIEW_${width}_${part}`))]);
+  const stages = new Set(["SETUP", "SEED", "RESPONSIVE", "HKD", "FAILURE", "REVIEW", "REVIEW_VALUATION", ...[360, 768, 1440].flatMap(width => ["NAV", "SELECT", "VALUES", "VALUATION", "VAL_SUBMIT", "VAL_RESPONSE", "VAL_RESULT", "VAL_MISSING", "VAL_MISSING_SUBMIT", "VAL_MISSING_QUALITY", "VAL_MISSING_VALUES", "VAL_STALE", "VAL_REFRESH", "VAL_LAYOUT"].map(part => `VIEW_${width}_${part}`))]);
   const current = await readFile(join(root, "stage"), "utf8").catch(() => "");
   console.error(`FAIL isolated holdings browser${stages.has(current) ? ` at ${current}` : ""} (private diagnostics suppressed)`);
   process.exitCode = 1;

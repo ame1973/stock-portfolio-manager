@@ -1300,6 +1300,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portfolios/{portfolio_id}/securities/{security_id}/valuation-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Manual Valuation Preview */
+        post: operations["preview_manual_valuation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/provider-profiles": {
         parameters: {
             query?: never;
@@ -5056,6 +5073,155 @@ export interface components {
             security_id: string;
             /** Source Url */
             source_url?: string | null;
+        };
+        /** ManualFx */
+        ManualFx: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Rate */
+            rate: string;
+            /** Source */
+            source: string;
+        };
+        /** ManualQuote */
+        ManualQuote: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Price */
+            price: string;
+            /** Source */
+            source: string;
+        };
+        /** ManualValuationInput */
+        ManualValuationInput: {
+            /** After Account Id */
+            after_account_id: string | null;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            fx: components["schemas"]["ManualFx"] | null;
+            /** Holdings Revision */
+            holdings_revision: string;
+            /** Holdings Snapshot Token */
+            holdings_snapshot_token: string;
+            /**
+             * Limit
+             * @default 25
+             */
+            limit: number;
+            quote: components["schemas"]["ManualQuote"] | null;
+            /**
+             * Quote Currency
+             * @enum {string}
+             */
+            quote_currency: "HKD" | "USD";
+        };
+        /** ManualValuationItem */
+        ManualValuationItem: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Market Value Hkd */
+            market_value_hkd: string | null;
+            /**
+             * Quality
+             * @enum {string}
+             */
+            quality: "MANUAL_ON_DATE" | "STALE" | "MISSING_QUOTE" | "MISSING_FX" | "NEEDS_REVIEW";
+            /** Reason */
+            reason: string | null;
+            /** Unrealized Hkd */
+            unrealized_hkd: string | null;
+        };
+        /** ManualValuationResult */
+        ManualValuationResult: {
+            /** After Account Id */
+            after_account_id: string | null;
+            /**
+             * Aggregation
+             * @default NOT_PROVIDED
+             * @constant
+             */
+            aggregation: "NOT_PROVIDED";
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Calculated At */
+            calculated_at: string;
+            fx: components["schemas"]["ManualFx"] | null;
+            /**
+             * Fx Quality
+             * @enum {string}
+             */
+            fx_quality: "IDENTITY" | "MISSING" | "ON_DATE" | "STALE";
+            /**
+             * History Completeness
+             * @default UNVERIFIED
+             * @constant
+             */
+            history_completeness: "UNVERIFIED";
+            /**
+             * Holdings Quality
+             * @enum {string}
+             */
+            holdings_quality: "RECORDED" | "NEEDS_REVIEW";
+            /** Holdings Revision */
+            holdings_revision: string;
+            /** Holdings Snapshot Token */
+            holdings_snapshot_token: string;
+            /**
+             * Input Origin
+             * @default MANUAL
+             * @constant
+             */
+            input_origin: "MANUAL";
+            /** Items */
+            items: components["schemas"]["ManualValuationItem"][];
+            /**
+             * Portfolio Id
+             * Format: uuid
+             */
+            portfolio_id: string;
+            quote: components["schemas"]["ManualQuote"] | null;
+            /**
+             * Quote Currency
+             * @enum {string}
+             */
+            quote_currency: "HKD" | "USD";
+            /**
+             * Quote Quality
+             * @enum {string}
+             */
+            quote_quality: "MISSING" | "ON_DATE" | "STALE";
+            /**
+             * Scope
+             * @default EPHEMERAL_MANUAL_VALUATION_ONLY
+             * @constant
+             */
+            scope: "EPHEMERAL_MANUAL_VALUATION_ONLY";
+            /**
+             * Security Id
+             * Format: uuid
+             */
+            security_id: string;
+            /**
+             * Source Verification
+             * @default NOT_ESTABLISHED
+             * @constant
+             */
+            source_verification: "NOT_ESTABLISHED";
         };
         /** MappingPeriodUpdate */
         MappingPeriodUpdate: {
@@ -17635,6 +17801,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortfolioSecurityHoldings"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    preview_manual_valuation: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-CSRF-Token": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                portfolio_id: string;
+                security_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualValuationInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualValuationResult"];
                 };
             };
             /** @description Unauthorized */

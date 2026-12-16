@@ -50,6 +50,7 @@ from spm_api.dividend_tax_routes import router as dividend_tax_router
 from spm_api.errors import ApiError, Error, Status, error_response
 from spm_api.finance import FinanceError
 from spm_api.holdings_routes import router as holdings_router
+from spm_api.manual_valuation_routes import router as manual_valuation_router
 from spm_api.master_routes import router as master_router
 from spm_api.observation_routes import router as observation_router
 from spm_api.profile_routes import router as profile_router
@@ -265,6 +266,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(master_router)
     app.include_router(holdings_router)
+    app.include_router(manual_valuation_router)
     app.include_router(trade_router)
     app.include_router(cash_router)
     app.include_router(transfer_router)

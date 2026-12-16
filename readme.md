@@ -2,7 +2,7 @@
 
 A self-hosted portfolio ledger for Hong Kong and US securities, designed for a single owner with multiple brokerage accounts. Monetary values use exact decimal arithmetic and historical exchange rates, not floating-point estimates.
 
-> **Development status:** authentication, master-data management, trade/cash/expense/transfer APIs, corporate-action terms, opening-cash corrections, native-wallet balance reads, source-only job enqueue/read/cancel, provider diagnostics, and exact observation read APIs are implemented. Responsive financial browser workflows include server-paginated desktop tables, versioned side-panel/full-screen editors, and accessible navigation. The source workspace at `/data-center` provides local/recorded diagnostics, exact observations, explicit source-only queueing, job progress/cancellation and owned schedules. Reauthenticated provider policies, private credential import, explicit owner-scoped runtime selection and responsive settings at `/settings/providers` are implemented; imports remain disabled until separately enabled. Protected cited-source creation, responsive quotation forms and owner-scoped split-basis declaration APIs are implemented. The `/dividends` workspace shows retained event decisions, independently loaded rejection state and paginated histories, and provides reauthenticated manual event creation, revision, override, acceptance, rejection and withdrawal. The linked `/dividends/candidates` page shows candidate terms, source associations and revision comparisons, permits explicit create/revise decisions with manually entered or explicitly selected source IDs and hashes, and provides reauthenticated creation of a distinct event from a complete candidate. The event workspace also permits explicit association with a selected existing event and rejection resolution, plus account tax/fee estimate selections, histories and reauthenticated explicit setting forms. It also provides explicitly confirmed, unverified recorded-projection history and writing, with the event-revision fence described below, and a reauthenticated receipt form when an existing legacy entitlement is available. The source-observation workspace also supports explicit cited split-basis declaration creation. A private recorded-security discovery API and responsive `/portfolio` browser help select securities referenced by a portfolio, then replay one selected security across its accounts with unverified-history and action-review safeguards. Authenticated economic projections, receipt reconciliation, valuations, and encrypted offline/backup features remain under development. Unallocated corporate actions remain explicit reviews, not successful valuations. This is not a complete portfolio application or a production release. No live provider coverage or target NAS validation is claimed.
+> **Development status:** authentication, master-data management, trade/cash/expense/transfer APIs, corporate-action terms, opening-cash corrections, native-wallet balance reads, source-only job enqueue/read/cancel, provider diagnostics, and exact observation read APIs are implemented. Responsive financial browser workflows include server-paginated desktop tables, versioned side-panel/full-screen editors, and accessible navigation. The source workspace at `/data-center` provides local/recorded diagnostics, exact observations, explicit source-only queueing, job progress/cancellation and owned schedules. Reauthenticated provider policies, private credential import, explicit owner-scoped runtime selection and responsive settings at `/settings/providers` are implemented; imports remain disabled until separately enabled. Protected cited-source creation, responsive quotation forms and owner-scoped split-basis declaration APIs are implemented. The `/dividends` workspace shows retained event decisions, independently loaded rejection state and paginated histories, and provides reauthenticated manual event creation, revision, override, acceptance, rejection and withdrawal. The linked `/dividends/candidates` page shows candidate terms, source associations and revision comparisons, permits explicit create/revise decisions with manually entered or explicitly selected source IDs and hashes, and provides reauthenticated creation of a distinct event from a complete candidate. The event workspace also permits explicit association with a selected existing event and rejection resolution, plus account tax/fee estimate selections, histories and reauthenticated explicit setting forms. It also provides explicitly confirmed, unverified recorded-projection history and writing, with the event-revision fence described below, and a reauthenticated receipt form when an existing legacy entitlement is available. The source-observation workspace also supports explicit cited split-basis declaration creation. A private recorded-security discovery API and responsive `/portfolio` browser help select securities referenced by a portfolio, then replay one selected security across its accounts with unverified-history and action-review safeguards. A dated, source-labeled manual quote and, for USD, an explicit USD/HKD rate can produce a non-persistent per-account valuation preview from the pinned recorded holdings page. Authenticated economic projections, receipt reconciliation, comprehensive market valuation, and encrypted offline/backup features remain under development. Unallocated corporate actions remain explicit reviews, not successful valuations. This is not a complete portfolio application or a production release. No live provider coverage or target NAS validation is claimed.
 
 ## Local development
 
@@ -82,7 +82,7 @@ All monetary inputs reject floats, scientific notation, excessive fractional dig
 
 ## Accounting behavior
 
-The internal accounting modules use immutable Decimal values and deterministic account/security replay. They implement moving-average cost, exact transfers, rational splits/reverse splits with fractional-residue review, locked historical HKD amounts, and strict ex-date cutoffs. Derived money is rounded HALF_UP only at persistence boundaries; inputs are never rounded into validity. Computed HKD/USD settlement defaults to cents, while explicit broker actuals retain their exact input precision and require an evidence explanation. Buy/sell fees are included once in cost/proceeds, not automatically posted again as operating expenses.
+The internal accounting modules use immutable Decimal values and deterministic account/security replay. They implement moving-average cost, exact transfers, rational splits/reverse splits with fractional-residue review, locked historical HKD amounts, and strict ex-date cutoffs. Derived money is rounded HALF_UP at persistence or explicitly documented display boundaries; inputs are never rounded into validity. Computed HKD/USD settlement defaults to cents, while explicit broker actuals retain their exact input precision and require an evidence explanation. Buy/sell fees are included once in cost/proceeds, not automatically posted again as operating expenses.
 
 Pure dividend arithmetic keeps one current accrual per stable event/account, preserves actual partial receipts, rejects duplicate counting, and flags mixed-currency reconciliation rather than subtracting unlike amounts. An explicitly converted foreign collection fee retains full precision through net and HKD calculation; its fee FX is separate from valuation FX. This is a calculation library, not a dividend posting workflow. Missing quotes/FX and incomplete cash return unavailable metrics with reasons, not fabricated zeros. The unmodified financial fixtures and boundary tests exercise this library, including revision/receipt income separation.
 
@@ -156,11 +156,49 @@ No facts, cash entries, audit records or projections are written by this endpoin
   restart from the first page. Do not treat the token as an authorization grant or
   store it persistently. Results and token are private and the response is `no-store`.
 
-Neither this API nor the holdings browser supplies a quote, live valuation, complete
-ledger assertion, portfolio NAV or release-readiness claim. No database migration is
+Neither this API nor the holdings browser supplies a quote or asserts a live valuation,
+complete ledger, portfolio NAV or release readiness. The browser can separately preview
+a valuation from explicit user-entered data as described below. No database migration is
 needed for this read. The endpoint currently replays the complete selected security's
 recorded account history for each page; representative large-history performance has
 not been verified.
+
+## Ephemeral manual valuation preview
+
+After selecting a portfolio, security and effective date in `/portfolio`, the owner can
+enter a positive per-share price, its market date and a source. A USD security also needs
+an explicitly entered positive USD/HKD rate, its date and source. HKD uses the
+mathematical HKD/HKD identity of 1 and accepts no foreign rate. Leave all three fields of
+either input blank to see its missing status; do not treat an estimate as a broker or
+provider observation. The price must be in the security's quote currency. Neither the
+source nor its accuracy is verified, and a date matching the holdings effective date is
+not a real-time guarantee. Older inputs are marked `STALE` relative to that effective
+date; later inputs are rejected. The response also shows when the server calculated it.
+
+`POST /api/v1/portfolios/{portfolio_id}/securities/{security_id}/valuation-preview` uses
+the returned holdings effective date, revision, session-keyed snapshot token, account-page
+cursor and limit in its JSON request body. It replays and validates that same complete
+snapshot before calculating; a changed result returns 409 `HOLDINGS_CHANGED`, requiring
+a fresh holdings read. Do not put the inputs or token in URLs or persistent browser
+storage. This is a private `no-store` response requiring an authenticated session,
+matching `Origin`, `X-CSRF-Token` and `Idempotency-Key`, like other protected POSTs.
+Unlike a financial write, this preview neither stores the idempotency result nor replays
+it: each retry revalidates the snapshot and recalculates, so its calculation time may differ.
+The preview does not persist the input or result, create a quote, FX, audit, financial,
+cash or projection record, or contact a data provider. Normal session activity tracking
+can still update the session. No migration is needed.
+
+Only accounts in the requested holdings page are valued; this is not an aggregate, NAV,
+return, or proof of a complete ledger. The result includes `input_origin=MANUAL`,
+`source_verification=NOT_ESTABLISHED`, `history_completeness=UNVERIFIED`, and individual
+quality states. Missing quote or required FX leaves both values null with a reason, even
+for a closed position. An affected holdings scope requiring review returns no values.
+With valid inputs, Decimal arithmetic preserves replayed costs and full intermediate
+precision; estimated market value and unrealized HKD are rounded HALF_UP to six places
+for display only, with overflow rejected. These display values must not be used to rewrite
+historical booked costs, financial facts, or portfolio totals. Editing inputs, changing
+scope, refreshing holdings or losing the session hides old results; no value is presumed
+current merely because it was shown previously.
 
 ## Trade ledger API
 

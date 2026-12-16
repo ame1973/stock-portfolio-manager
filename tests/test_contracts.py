@@ -44,6 +44,10 @@ def test_executable_openapi_is_generated_and_matches_implemented_baseline() -> N
     assert len(identifiers) == len(set(identifiers))
     extensions = {
         (
+            "/api/v1/portfolios/{portfolio_id}/securities/{security_id}/valuation-preview",
+            "post",
+        ): "preview_manual_valuation",
+        (
             "/api/v1/portfolios/{portfolio_id}/recorded-securities",
             "get",
         ): "list_recorded_portfolio_securities",
@@ -257,6 +261,44 @@ def test_authentication_and_write_security_are_declared_in_the_contract() -> Non
             }
             for name in ("X-CSRF-Token", "Idempotency-Key"):
                 assert headers[name]["required"] is True
+
+
+def test_manual_valuation_contract_is_private_ephemeral_and_scope_pinned() -> None:
+    spec = create_app().openapi()
+    path = "/api/v1/portfolios/{portfolio_id}/securities/{security_id}/valuation-preview"
+    operation = spec["paths"][path]["post"]
+    assert operation["operationId"] == "preview_manual_valuation"
+    assert operation["security"] == [{"cookieAuth": []}]
+    headers = {item["name"]: item for item in operation["parameters"] if item["in"] == "header"}
+    assert headers["X-CSRF-Token"]["required"] and headers["Idempotency-Key"]["required"]
+    schemas = spec["components"]["schemas"]
+    request = schemas["ManualValuationInput"]
+    result = schemas["ManualValuationResult"]
+    item = schemas["ManualValuationItem"]
+    assert request["additionalProperties"] is result["additionalProperties"] is False
+    assert {
+        "as_of",
+        "quote_currency",
+        "holdings_revision",
+        "holdings_snapshot_token",
+        "quote",
+        "fx",
+    } <= set(request["required"])
+    assert result["properties"]["items"]["maxItems"] == 100
+    for field, value in (
+        ("input_origin", "MANUAL"),
+        ("scope", "EPHEMERAL_MANUAL_VALUATION_ONLY"),
+        ("history_completeness", "UNVERIFIED"),
+        ("source_verification", "NOT_ESTABLISHED"),
+        ("aggregation", "NOT_PROVIDED"),
+    ):
+        assert result["properties"][field]["const"] == value
+    for field in ("market_value_hkd", "unrealized_hkd"):
+        assert {option["type"] for option in item["properties"][field]["anyOf"]} == {
+            "string",
+            "null",
+        }
+    assert "total_pnl_hkd" not in item["properties"]
 
 
 def test_recorded_security_discovery_contract_is_private_and_not_a_position() -> None:

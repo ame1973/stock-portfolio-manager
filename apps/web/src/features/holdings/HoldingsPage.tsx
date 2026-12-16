@@ -10,6 +10,8 @@ import { useDesktop } from "../../lib/use-desktop";
 import { AccountName } from "../ledger/ReferenceName";
 import { ReferenceSelect } from "../settings/ReferenceSelect";
 import { RecordedSecurityList } from "./RecordedSecurityList";
+import { ManualValuationPanel } from "./ManualValuationPanel";
+import { emptyManualDraft } from "./manual-valuation-draft";
 
 type Holdings = components["schemas"]["PortfolioSecurityHoldings"];
 type Holding = components["schemas"]["RecordedHolding"] & { id: string };
@@ -94,6 +96,7 @@ export function HoldingsPage() {
   const [portfolio, setPortfolio] = useState("");
   const [security, setSecurity] = useState("");
   const [asOf, setAsOf] = useState("");
+  const [manualDraft, setManualDraft] = useState(emptyManualDraft);
   const [pages, setPages] = useState<Pin[]>([]);
   const [anchor, setAnchor] = useState<Snapshot | null>(null);
   const [generation, setGeneration] = useState(0);
@@ -116,14 +119,15 @@ export function HoldingsPage() {
     )), portfolio, security, snapshot?.asOf ?? asOf, snapshot),
   });
   function clearPages() { setPages([]); setAnchor(null); }
-  function restart() { clearPages(); setGeneration(value => value + 1); }
-  function changePortfolio(value: string) { clearPages(); setPortfolio(value); setSecurity(""); }
+  function restart() { if (pages.length) setManualDraft(emptyManualDraft); clearPages(); setGeneration(value => value + 1); }
+  function changePortfolio(value: string) { clearPages(); setPortfolio(value); setSecurity(""); setManualDraft(emptyManualDraft); }
   function changeSecurity(value: string) {
     clearPages();
     if (value && value === security) setGeneration(current => current + 1);
+    if (value !== security || pages.length) setManualDraft(emptyManualDraft);
     setSecurity(value);
   }
-  function changeDate(value: string) { clearPages(); setAsOf(value); }
+  function changeDate(value: string) { clearPages(); setAsOf(value); setManualDraft(emptyManualDraft); }
   const selected = !!portfolio && !!security;
   // A background refresh or failed read must never leave an old financial result looking current.
   const visible = selected && !result.isPaused && !result.isFetching && !result.isError ? result.data : undefined;
@@ -160,7 +164,7 @@ export function HoldingsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">帳戶持倉</h2>
         <Button variant="outline" onClick={restart} disabled={!selected || result.isFetching}>從第一頁重新讀取</Button>
       </div>
-      <p className="text-sm leading-7 text-secondary">帳簿完整性未驗證；此處沒有市價、未實現損益或資產淨值。數字原樣顯示伺服器的十進位結果，不在瀏覽器加總或捨入。</p>
+      <p className="text-sm leading-7 text-secondary">帳簿完整性未驗證；此處不含市價、未實現損益或資產淨值。數字原樣顯示伺服器的十進位結果，不在瀏覽器加總或捨入；可另用下方人工輸入估值。</p>
       {!selected ? <div className="panel text-sm leading-7 text-secondary">請先選擇組合與證券。尚未建立紀錄時，可前往 <Link to="/settings" className="text-primary underline">管理設定</Link> 或 <Link to="/transactions" className="text-primary underline">交易紀錄</Link>。</div>
         : result.isPaused ? <p role="status" className="panel text-sm text-secondary">目前離線或連線暫停；不顯示未重新確認的持倉。</p>
           : result.isPending || result.isFetching ? <p role="status" className="panel text-sm text-secondary">正在重新讀取持倉；先前數值暫時隱藏。</p>
@@ -180,11 +184,12 @@ export function HoldingsPage() {
           </FinancialTable> : <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
             {rows.map(record => <li key={record.id} className="min-w-0 p-4 sm:p-5"><AccountHolding record={record} withheld={withheld} /></li>)}
           </ul>}
-        <div className="flex flex-wrap items-center gap-3"><Button variant="outline" disabled={pages.length === 0} onClick={() => setPages(current => current.slice(0, -1))}>上一頁持倉</Button>
+        <div className="flex flex-wrap items-center gap-3"><Button variant="outline" disabled={pages.length === 0} onClick={() => { setManualDraft(emptyManualDraft); setPages(current => current.slice(0, -1)); }}>上一頁持倉</Button>
           <p className="text-sm text-secondary">第 {pages.length + 1} 頁；本頁 {rows.length} 個帳戶，非全部證券。</p>
           <Button variant="outline" disabled={!visible.next_after_account_id} onClick={() => {
             if (visible.next_after_account_id) {
               const next = { after: visible.next_after_account_id, asOf: visible.as_of, revision: visible.data_revision, token: visible.snapshot_token };
+              setManualDraft(emptyManualDraft);
               setAnchor(current => current ?? { asOf: next.asOf, revision: next.revision, token: next.token });
               setPages(current => [...current, next]);
             }
@@ -192,6 +197,9 @@ export function HoldingsPage() {
         <p className="text-xs leading-6 text-secondary">本頁最後讀取：{new Date(result.dataUpdatedAt).toLocaleString("zh-HK", { hour12: false })}。範圍與分頁僅保留在記憶體，不寫入瀏覽器網址列或離線儲存。</p>
       </>}
     </section>
+    {visible && visible.items.length > 0 && <ManualValuationPanel
+      key={`${portfolio}:${security}:${visible.as_of}:${pin?.after ?? ""}:${visible.snapshot_token}`}
+      holdings={visible} afterAccountId={pin?.after ?? null} draft={manualDraft} setDraft={setManualDraft} onReload={restart} />}
     <div className="flex flex-wrap gap-x-5 text-sm"><Link to="/transactions" className="inline-flex min-h-11 items-center text-primary underline">記錄及核對交易</Link><Link to="/transfers" className="inline-flex min-h-11 items-center text-primary underline">記錄股票轉倉</Link></div>
   </div>;
 }

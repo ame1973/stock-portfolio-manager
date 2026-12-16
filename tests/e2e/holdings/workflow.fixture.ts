@@ -24,6 +24,8 @@ async function create(page: Page, path: string, data: Record<string, unknown>) {
 test("real recorded trades reach the responsive private holdings browser", async ({ page }) => {
   stage("SETUP");
   const password = `synthetic-holdings-${randomUUID()}`;
+  const requestUrls: string[] = [];
+  page.on("request", req => requestUrls.push(req.url()));
   await page.goto("/");
   const bootstrap = execFileSync(cli, ["setup-token"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim().split(": ").at(-1)!;
   await page.getByLabel(/初始化 token/).fill(bootstrap);
@@ -105,7 +107,7 @@ test("real recorded trades reach the responsive private holdings browser", async
     await expect(page.getByLabel("持倉證券", { exact: true })).toHaveValue(security.id);
     await page.getByLabel("持倉生效日（留空使用市場今日）").fill("2026-01-05");
     await expect(page.getByText("有效日期：2026-01-05；已記錄歷史的完整性未驗證。")).toBeVisible();
-    await expect(page.getByText(/帳簿完整性未驗證；此處沒有市價/)).toBeVisible();
+    await expect(page.getByText(/帳簿完整性未驗證；此處不含市價/)).toBeVisible();
     stage(`VIEW_${width}_VALUES`);
     if (width < 1024) {
       const card = page.getByRole("article", { name: "帳戶持倉明細" }).filter({ hasText: "Synthetic source account" });
@@ -121,10 +123,84 @@ test("real recorded trades reach the responsive private holdings browser", async
       await row.getByRole("button", { name: "查看原值與操作" }).click();
       await expect(table.getByRole("article", { name: "帳戶持倉明細" }).getByText(`HKD ${first.realized_hkd}`, { exact: true })).toBeVisible();
     }
+    stage(`VIEW_${width}_VALUATION`);
+    await page.getByLabel("手動每股報價").fill("120");
+    await page.getByLabel("報價日期").fill("2026-01-05");
+    await page.getByLabel("報價來源").fill("Synthetic quote evidence");
+    await page.getByLabel("手動 USD/HKD 匯率").fill("7.9");
+    await page.getByLabel("匯率日期").fill("2026-01-05");
+    await page.getByLabel("匯率來源").fill("Synthetic FX evidence");
+    stage(`VIEW_${width}_VAL_SUBMIT`);
+    const previewResponse = page.waitForResponse(response => response.url().endsWith("/valuation-preview") && response.request().method() === "POST");
+    await page.getByRole("button", { name: "計算手動估值" }).click();
+    const preview = await previewResponse;
+    stage(`VIEW_${width}_VAL_RESPONSE`);
+    expect(preview.status()).toBe(200); expect(preview.headers()["cache-control"]).toBe("no-store");
+    stage(`VIEW_${width}_VAL_RESULT`);
+    const values = page.locator('[aria-label="本頁手動估值結果"]');
+    const firstValuation = values.locator("li").filter({ hasText: "Synthetic source account" });
+    const secondValuation = values.locator("li").filter({ hasText: "Synthetic second account" });
+    await expect(firstValuation).toContainText("HKD 5688.000000");
+    await expect(firstValuation).toContainText("HKD 1003.320000");
+    await expect(secondValuation).toContainText("HKD 2844.000000");
+    await expect(secondValuation).toContainText("HKD 1908.000000");
+    await expect(values).toContainText("來源未經驗證；這不是 NAV");
+    if (width === 360) {
+      stage(`VIEW_${width}_VAL_MISSING`);
+      await page.getByLabel("手動 USD/HKD 匯率").fill("");
+      await page.getByLabel("匯率日期").fill("");
+      await page.getByLabel("匯率來源").fill("");
+      await expect(values).toHaveCount(0);
+      stage(`VIEW_${width}_VAL_MISSING_SUBMIT`);
+      await page.getByRole("button", { name: "計算手動估值" }).click();
+      stage(`VIEW_${width}_VAL_MISSING_QUALITY`);
+      await expect(values.getByText("缺少 USD/HKD 匯率，估值未知，不是零", { exact: true })).toHaveCount(2);
+      stage(`VIEW_${width}_VAL_MISSING_VALUES`);
+      await expect(values.getByText("未知，不是零", { exact: true })).toHaveCount(4);
+      stage(`VIEW_${width}_VAL_STALE`);
+      await page.getByLabel("手動 USD/HKD 匯率").fill("7.9");
+      await page.getByLabel("匯率日期").fill("2026-01-05");
+      await page.getByLabel("匯率來源").fill("Synthetic FX evidence");
+      await page.getByLabel("報價日期").fill("2026-01-04");
+      await page.getByRole("button", { name: "計算手動估值" }).click();
+      await expect(values.getByText("資料早於生效日，已過期；不得當作即時價格")).toHaveCount(2);
+      stage(`VIEW_${width}_VAL_REFRESH`);
+      await page.getByLabel("手動每股報價").fill("121");
+      await expect(values).toHaveCount(0);
+      await page.getByRole("button", { name: "計算手動估值" }).click();
+      await expect(firstValuation).toContainText("HKD 5735.400000");
+      await expect(firstValuation).toContainText("HKD 1050.720000");
+      await expect(secondValuation).toContainText("HKD 2867.700000");
+      await expect(page.getByRole("article", { name: "帳戶持倉明細" }).filter({ hasText: "Synthetic source account" })).toContainText(`HKD ${first.cost_hkd}`);
+      await page.getByRole("button", { name: "從第一頁重新讀取" }).click();
+      await expect(page.getByLabel("手動每股報價")).toHaveValue("121");
+      await expect(values).toHaveCount(0);
+    }
+    stage(`VIEW_${width}_VAL_LAYOUT`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await page.getByLabel("持倉證券", { exact: true }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect((await page.getByRole("button", { name: "計算手動估值" }).boundingBox())?.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
   }
+
+  stage("HKD");
+  const local = await create(page, "securities", { exchange_code: "HKG", display_ticker: "0005", name: "Synthetic HK security", quote_currency: "HKD", identifier_effective_from: "2020-01-01" });
+  await create(page, "trades", { ...common, security_id: local.id, account_id: source.id, currency: "HKD", fx_rate_hkd: null, side: "BUY", trade_date: "2026-01-02", quantity: "10", price: "10", fee: "0" });
+  const list = page.getByRole("region", { name: "組合涉及的證券" });
+  await list.getByRole("button", { name: "重新讀取證券清單" }).click();
+  await list.getByRole("button", { name: "查看 0005 / HKG 的已記錄持倉" }).click();
+  await expect(page.getByLabel("手動每股報價")).toHaveValue("");
+  await expect(page.getByLabel("手動 USD/HKD 匯率")).toHaveCount(0);
+  await page.getByLabel("手動每股報價").fill("12");
+  await page.getByLabel("報價日期").fill("2026-01-05");
+  await page.getByLabel("報價來源").fill("Synthetic HK quote");
+  await page.getByRole("button", { name: "計算手動估值" }).click();
+  const localValues = page.locator('[aria-label="本頁手動估值結果"]');
+  await expect(localValues).toContainText("HKD 120.000000");
+  await expect(localValues).toContainText("HKD 20.000000");
+  await expect(localValues).toContainText("HKD/HKD 恆等 1");
+  await list.getByRole("button", { name: "查看 HOLDSYN / NASDAQ 的已記錄持倉" }).click();
+  await expect(page.getByLabel("手動 USD/HKD 匯率")).toHaveValue("");
 
   stage("FAILURE");
   const pattern = "**/api/v1/portfolios/*/securities/*/holdings*";
@@ -142,10 +218,29 @@ test("real recorded trades reach the responsive private holdings browser", async
   await expect(page.getByRole("alert")).toContainText("此證券的持倉需要覆核");
   await expect(page.getByText(first.quantity!, { exact: true })).toHaveCount(0);
   await expect(page.getByText(first.cost_hkd!, { exact: true })).toHaveCount(0);
+  stage("REVIEW_VALUATION");
+  await page.getByLabel("手動每股報價").fill("120");
+  await page.getByLabel("報價日期").fill("2026-01-05");
+  await page.getByLabel("報價來源").fill("Synthetic quote evidence");
+  await page.getByLabel("手動 USD/HKD 匯率").fill("7.9");
+  await page.getByLabel("匯率日期").fill("2026-01-05");
+  await page.getByLabel("匯率來源").fill("Synthetic FX evidence");
+  await page.getByRole("button", { name: "計算手動估值" }).click();
+  const review = page.locator('[aria-label="本頁手動估值結果"]');
+  await expect(review.getByText("持倉需要覆核，沒有可用估值")).toHaveCount(2);
+  await expect(review.getByText("未知，不是零")).toHaveCount(4);
+  await expect(review.getByText("HKD 5688.000000")).toHaveCount(0);
+  expect(requestUrls.every(url => new URL(url).origin === origin)).toBe(true);
+  expect(requestUrls.every(url => !url.includes(recorded.snapshot_token) && !url.includes("Synthetic%20quote") && !url.includes("Synthetic%20FX"))).toBe(true);
   expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
   expect(await page.evaluate(() => caches.keys())).toEqual([]);
+  const oldHeaders = await headers(page);
   await page.getByRole("button", { name: "登出" }).click();
   await expect(page.getByRole("button", { name: "登入" })).toBeVisible();
   expect((await page.request.get(endpoint)).status()).toBe(401);
+  expect((await page.request.post(`/api/v1/portfolios/${portfolio.id}/securities/${security.id}/valuation-preview`, {
+    headers: oldHeaders, data: { as_of: recorded.as_of, quote_currency: "USD", holdings_revision: recorded.data_revision,
+      holdings_snapshot_token: recorded.snapshot_token, after_account_id: null, quote: null, fx: null },
+  })).status()).toBe(401);
   expect((await page.request.get(`/api/v1/portfolios/${portfolio.id}/recorded-securities`)).status()).toBe(401);
 });

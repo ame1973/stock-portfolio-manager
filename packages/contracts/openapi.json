@@ -7517,6 +7517,374 @@
         "title": "ManualEventRevision",
         "type": "object"
       },
+      "ManualFx": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "title": "As Of",
+            "type": "string"
+          },
+          "rate": {
+            "maxLength": 50,
+            "pattern": "^[0-9]+(\\.[0-9]{1,12})?$",
+            "title": "Rate",
+            "type": "string"
+          },
+          "source": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rate",
+          "as_of",
+          "source"
+        ],
+        "title": "ManualFx",
+        "type": "object"
+      },
+      "ManualQuote": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "title": "As Of",
+            "type": "string"
+          },
+          "price": {
+            "maxLength": 50,
+            "pattern": "^[0-9]+(\\.[0-9]{1,8})?$",
+            "title": "Price",
+            "type": "string"
+          },
+          "source": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "price",
+          "as_of",
+          "source"
+        ],
+        "title": "ManualQuote",
+        "type": "object"
+      },
+      "ManualValuationInput": {
+        "additionalProperties": false,
+        "properties": {
+          "after_account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Account Id"
+          },
+          "as_of": {
+            "format": "date",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "title": "As Of",
+            "type": "string"
+          },
+          "fx": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManualFx"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holdings_revision": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Holdings Revision",
+            "type": "string"
+          },
+          "holdings_snapshot_token": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Holdings Snapshot Token",
+            "type": "string"
+          },
+          "limit": {
+            "default": 25,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManualQuote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quote_currency": {
+            "enum": [
+              "HKD",
+              "USD"
+            ],
+            "title": "Quote Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "quote_currency",
+          "holdings_revision",
+          "holdings_snapshot_token",
+          "after_account_id",
+          "quote",
+          "fx"
+        ],
+        "title": "ManualValuationInput",
+        "type": "object"
+      },
+      "ManualValuationItem": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "market_value_hkd": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Value Hkd"
+          },
+          "quality": {
+            "enum": [
+              "MANUAL_ON_DATE",
+              "STALE",
+              "MISSING_QUOTE",
+              "MISSING_FX",
+              "NEEDS_REVIEW"
+            ],
+            "title": "Quality",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "unrealized_hkd": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "pattern": "^-?[0-9]+(\\.[0-9]{1,6})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealized Hkd"
+          }
+        },
+        "required": [
+          "account_id",
+          "market_value_hkd",
+          "unrealized_hkd",
+          "quality",
+          "reason"
+        ],
+        "title": "ManualValuationItem",
+        "type": "object"
+      },
+      "ManualValuationResult": {
+        "additionalProperties": false,
+        "properties": {
+          "after_account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Account Id"
+          },
+          "aggregation": {
+            "const": "NOT_PROVIDED",
+            "default": "NOT_PROVIDED",
+            "title": "Aggregation",
+            "type": "string"
+          },
+          "as_of": {
+            "format": "date",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "title": "As Of",
+            "type": "string"
+          },
+          "calculated_at": {
+            "title": "Calculated At",
+            "type": "string"
+          },
+          "fx": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManualFx"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fx_quality": {
+            "enum": [
+              "IDENTITY",
+              "MISSING",
+              "ON_DATE",
+              "STALE"
+            ],
+            "title": "Fx Quality",
+            "type": "string"
+          },
+          "history_completeness": {
+            "const": "UNVERIFIED",
+            "default": "UNVERIFIED",
+            "title": "History Completeness",
+            "type": "string"
+          },
+          "holdings_quality": {
+            "enum": [
+              "RECORDED",
+              "NEEDS_REVIEW"
+            ],
+            "title": "Holdings Quality",
+            "type": "string"
+          },
+          "holdings_revision": {
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "title": "Holdings Revision",
+            "type": "string"
+          },
+          "holdings_snapshot_token": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Holdings Snapshot Token",
+            "type": "string"
+          },
+          "input_origin": {
+            "const": "MANUAL",
+            "default": "MANUAL",
+            "title": "Input Origin",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ManualValuationItem"
+            },
+            "maxItems": 100,
+            "title": "Items",
+            "type": "array"
+          },
+          "portfolio_id": {
+            "format": "uuid",
+            "title": "Portfolio Id",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ManualQuote"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quote_currency": {
+            "enum": [
+              "HKD",
+              "USD"
+            ],
+            "title": "Quote Currency",
+            "type": "string"
+          },
+          "quote_quality": {
+            "enum": [
+              "MISSING",
+              "ON_DATE",
+              "STALE"
+            ],
+            "title": "Quote Quality",
+            "type": "string"
+          },
+          "scope": {
+            "const": "EPHEMERAL_MANUAL_VALUATION_ONLY",
+            "default": "EPHEMERAL_MANUAL_VALUATION_ONLY",
+            "title": "Scope",
+            "type": "string"
+          },
+          "security_id": {
+            "format": "uuid",
+            "title": "Security Id",
+            "type": "string"
+          },
+          "source_verification": {
+            "const": "NOT_ESTABLISHED",
+            "default": "NOT_ESTABLISHED",
+            "title": "Source Verification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "portfolio_id",
+          "security_id",
+          "as_of",
+          "quote_currency",
+          "holdings_revision",
+          "holdings_snapshot_token",
+          "after_account_id",
+          "quote",
+          "fx",
+          "quote_quality",
+          "fx_quality",
+          "calculated_at",
+          "holdings_quality",
+          "items"
+        ],
+        "title": "ManualValuationResult",
+        "type": "object"
+      },
       "MappingPeriodUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -31493,6 +31861,146 @@
         "summary": "Holdings",
         "tags": [
           "Holdings"
+        ]
+      }
+    },
+    "/api/v1/portfolios/{portfolio_id}/securities/{security_id}/valuation-preview": {
+      "post": {
+        "operationId": "preview_manual_valuation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "portfolio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Portfolio Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "security_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Security Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-CSRF-Token",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 16,
+              "title": "X-Csrf-Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 16,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualValuationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualValuationResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Manual Valuation Preview",
+        "tags": [
+          "Manual valuation"
         ]
       }
     },
