@@ -65,6 +65,34 @@ Authenticated mutations require `X-CSRF-Token` (obtained from `/api/v1/auth/csrf
 
 All paths above have the `/api/v1` prefix. Full generated request/response types are in `packages/contracts/`. Development-only interactive API documentation is at the API server's `/docs`; it is disabled in production.
 
+## Manual portfolio walkthrough
+
+This is a development workflow, not a production-readiness or recovery claim. Use only
+synthetic data until encrypted backup and restoration have been implemented and verified.
+
+1. After owner setup and sign-in, open **管理設定** and create a portfolio, broker, account
+   and market-qualified security. An opening cash amount and its date are optional; an
+   explicitly supplied USD opening amount also needs its own historical HKD rate. An unknown
+   opening amount is not zero.
+2. In **交易紀錄**, record a trade for the chosen account and security with its actual date,
+   quantity, price, fees and required historical FX. This does not submit an order. A future
+   trade remains a draft and does not itself change cash or current holdings.
+3. In **已記錄持倉**, select the portfolio and recorded security reference (or search for the
+   security) to see each account's replayed shares and historical cost. Optionally enter an
+   explicit dated quote and, for USD, an explicit dated USD/HKD rate with sources. The
+   resulting per-account preview is temporary and is not a complete portfolio NAV or live quote.
+4. In **股息事件**, explicitly create a manual event with its known terms and citation. To
+   record actual cash, open that event's account receipt records, select the account, prepare
+   a direct receipt and confirm its input, warnings and password. No entitlement is created
+   or verified. Follow **查看此帳戶現金與期初** to inspect the separately read cash effect;
+   the recorded net is not necessarily a confirmed actual balance. A past payment date does
+   not create a receipt. An explicit void appends a reversal rather than erasing history.
+
+Any retained direct receipt, including a voided one, currently fences event revisions,
+withdrawals and rejections; see the [direct-receipt instructions](docs/dividends/EVENTS.md#record-a-direct-receipt-in-the-browser).
+Encrypted recovery, a complete clean-install release journey and target NAS acceptance are
+still outstanding. No provider is contacted by this manual workflow.
+
 ## Master data API
 
 Portfolios, brokers, accounts, securities, identifiers, and provider symbols have authenticated create/list/update workflows. Lists use bounded keyset pagination (`limit` 1–100, `cursor`) and literal-text search (`q`). Record updates use `If-Match: "<version>"` and return a new version/ETag. An outdated version returns 412; an idempotency key reused with different input returns 409.

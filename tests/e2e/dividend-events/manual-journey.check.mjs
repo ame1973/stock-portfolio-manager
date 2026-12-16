@@ -30,9 +30,9 @@ try {
     child.once("close", (code, signal) => done({ code, signal, output: Buffer.concat(chunks).toString() }));
   });
   if (result.code !== 0 || result.signal || !result.output.includes("1 passed, 0 failed")) throw new Error("PRIVATE_BROWSER_FAILED");
-  console.log("PASS isolated manual dividend journey: event, direct cash, account wallet, exact reversal and retained audit");
+  console.log("PASS isolated manual dividend journey: onboarding, master data, trade, holdings, valuation, receipt and exact reversal");
 } catch {
-  const stages = new Set(["SETUP", "MASTER", "EVENT_OPEN", "EVENT_SAVE", "RECEIPT_OPEN", "RECEIPT_INVALID", "RECEIPT_SAVE", "RECEIPT_REPLAY", "CASH_POSTED", "VOID_OPEN", "VOID_SAVE", "VOID_REPLAY", "CASH_VOIDED", "REVISION_FENCE", "LOGOUT"]);
+  const stages = new Set(["SETUP", "PORTFOLIO", "BROKER", "ACCOUNT", "SECURITY", "TRADE", "HOLDINGS", "VALUATION", "EVENT_OPEN", "EVENT_SAVE", "RECEIPT_OPEN", "RECEIPT_INVALID", "RECEIPT_SAVE", "RECEIPT_REPLAY", "CASH_POSTED", "VOID_OPEN", "VOID_SAVE", "VOID_REPLAY", "CASH_VOIDED", "REVISION_FENCE", "LOGOUT"]);
   const current = await readFile(join(root, "stage"), "utf8").catch(() => "");
   console.error(`FAIL isolated manual dividend journey${stages.has(current) ? ` at ${current}` : ""} (private diagnostics suppressed)`);
   process.exitCode = 1;

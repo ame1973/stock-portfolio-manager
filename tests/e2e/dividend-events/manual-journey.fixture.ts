@@ -10,7 +10,7 @@ import { test } from "../private-test";
 type Schemas = components["schemas"];
 type Snapshot = { receipts: [string, string, number, number, number, number, string][];
   cash: [string, string, number, number, number, string | null][]; audits: string[];
-  entitlement_count: number; projection_count: number; revision_count: number; cash_count: number; upstream_count: number; job_count: number };
+  entitlement_count: number; projection_count: number; revision_count: number; cash_count: number; trade_count: number; upstream_count: number; job_count: number };
 const origin = process.env.SPM_E2E_BASE_URL!;
 const python = fileURLToPath(new URL("../../../.venv/bin/python", import.meta.url));
 const cli = fileURLToPath(new URL("../../../.venv/bin/spm-manage", import.meta.url));
@@ -39,6 +39,7 @@ with sqlite3.connect(f"file:{root / 'data' / 'portfolio.sqlite3'}?mode=ro", uri=
       'projection_count': db.execute('SELECT count(*) FROM dividend_projection_versions').fetchone()[0],
       'revision_count': db.execute('SELECT count(*) FROM dividend_event_revisions WHERE event_id=?', (event,)).fetchone()[0],
       'cash_count': db.execute('SELECT count(*) FROM cash_ledger_entries').fetchone()[0],
+      'trade_count': db.execute('SELECT count(*) FROM trades').fetchone()[0],
       'upstream_count': db.execute('SELECT count(*) FROM upstream_attempts').fetchone()[0],
       'job_count': db.execute('SELECT count(*) FROM jobs').fetchone()[0],
     }))
@@ -52,7 +53,7 @@ async function reauthenticate(page: Page, password: string) {
   await expect(auth.getByRole("status")).toContainText("已重新驗證");
 }
 
-test("manual event and direct receipt reach the account wallet and exact void", async ({ page }) => {
+test("a fresh owner completes a manual portfolio and direct dividend journey", async ({ page }) => {
   stage("SETUP");
   const password = `synthetic-manual-dividend-${randomUUID()}`;
   const urls: string[] = []; page.on("request", request => urls.push(request.url()));
@@ -65,18 +66,107 @@ test("manual event and direct receipt reach the account wallet and exact void", 
   await page.getByRole("button", { name: "建立帳戶", exact: true }).click();
   await expect(page.getByText("已連線，資料庫已就緒")).toBeVisible();
 
-  stage("MASTER");
-  async function create(resource: string, data: object) {
-    const response = await page.request.post(`/api/v1/${resource}`, { headers: await headers(page), data });
-    expect(response.status()).toBe(201);
-    return await response.json() as { id: string };
-  }
-  const portfolio = await create("portfolios", { name: "Synthetic dividend portfolio" });
-  const broker = await create("brokers", { name: "Synthetic dividend broker" });
-  const account = await create("accounts", { portfolio_id: portfolio.id, broker_id: broker.id, name: "Synthetic dividend account", default_currency: "USD" });
-  const security = await create("securities", { exchange_code: "NASDAQ", display_ticker: "MANUALDIV", name: "Synthetic dividend security", quote_currency: "USD", identifier_effective_from: "2020-01-01" });
+  stage("PORTFOLIO");
+  await page.getByRole("link", { name: "管理投資組合與帳戶" }).click();
+  await page.getByRole("button", { name: "新增投資組合", exact: true }).click();
+  await page.getByLabel("組合名稱").fill("Synthetic dividend portfolio");
+  let creating = page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/portfolios" && response.request().method() === "POST");
+  await page.getByRole("button", { name: "儲存", exact: true }).click();
+  let created = await creating; expect(created.status()).toBe(201);
+  const portfolio = await created.json() as { id: string };
+  await expect(page.getByText("已儲存「Synthetic dividend portfolio」。", { exact: true })).toBeVisible();
 
-  stage("EVENT_OPEN"); await page.goto("/dividends");
+  stage("BROKER");
+  await page.getByRole("navigation", { name: "設定分類" }).getByRole("link", { name: "券商", exact: true }).click();
+  await page.getByRole("button", { name: "新增券商", exact: true }).click();
+  await page.getByLabel("券商名稱").fill("Synthetic dividend broker");
+  creating = page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/brokers" && response.request().method() === "POST");
+  await page.getByRole("button", { name: "儲存", exact: true }).click();
+  created = await creating; expect(created.status()).toBe(201);
+  const broker = await created.json() as { id: string };
+  await expect(page.getByText("已儲存「Synthetic dividend broker」。", { exact: true })).toBeVisible();
+
+  stage("ACCOUNT");
+  await page.getByRole("navigation", { name: "設定分類" }).getByRole("link", { name: "帳戶", exact: true }).click();
+  await page.getByRole("button", { name: "新增帳戶", exact: true }).click();
+  const accountForm = page.getByRole("form", { name: "新增帳戶" });
+  await accountForm.getByLabel("帳戶名稱").fill("Synthetic dividend account");
+  await expect(accountForm.getByLabel("投資組合", { exact: true }).locator(`option[value="${portfolio.id}"]`)).toHaveCount(1);
+  await accountForm.getByLabel("投資組合", { exact: true }).selectOption(portfolio.id);
+  await expect(accountForm.getByLabel("券商", { exact: true }).locator(`option[value="${broker.id}"]`)).toHaveCount(1);
+  await accountForm.getByLabel("券商", { exact: true }).selectOption(broker.id);
+  await accountForm.getByLabel("帳戶預設幣別").selectOption("USD");
+  await accountForm.getByLabel("起始餘額（選填）").fill("2000");
+  await accountForm.getByLabel("起始餘額日期").fill("2026-01-01");
+  await accountForm.getByLabel("起始歷史匯率（1 USD = HKD）").fill("7.7");
+  creating = page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/accounts" && response.request().method() === "POST");
+  await accountForm.getByRole("button", { name: "儲存", exact: true }).click();
+  created = await creating; expect(created.status()).toBe(201);
+  const account = await created.json() as { id: string };
+  await expect(page.getByText("已儲存「Synthetic dividend account」。", { exact: true })).toBeVisible();
+
+  stage("SECURITY");
+  await page.getByRole("navigation", { name: "設定分類" }).getByRole("link", { name: "證券", exact: true }).click();
+  await page.getByRole("button", { name: "新增證券", exact: true }).click();
+  const securityForm = page.getByRole("form", { name: "新增證券" });
+  await securityForm.getByLabel("證券名稱").fill("Synthetic dividend security");
+  await securityForm.getByLabel("證券代碼", { exact: true }).fill("MANUALDIV");
+  await expect(securityForm.getByLabel("交易所", { exact: true })).toBeEnabled();
+  await securityForm.getByLabel("交易所", { exact: true }).selectOption("NASDAQ");
+  await securityForm.getByLabel("報價幣別").selectOption("USD");
+  await securityForm.getByLabel("代碼有效起日（選填）").fill("2020-01-01");
+  creating = page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/securities" && response.request().method() === "POST");
+  await securityForm.getByRole("button", { name: "儲存", exact: true }).click();
+  created = await creating; expect(created.status()).toBe(201);
+  const security = await created.json() as { id: string };
+  await expect(page.getByText("已儲存「Synthetic dividend security」。", { exact: true })).toBeVisible();
+
+  stage("TRADE");
+  await page.getByRole("navigation", { name: "手機主要導覽" }).getByRole("link", { name: "交易紀錄" }).click();
+  await page.getByRole("button", { name: "新增交易", exact: true }).click();
+  const trade = page.getByRole("form", { name: "新增交易" });
+  await expect(trade.getByLabel("投資組合", { exact: true }).locator(`option[value="${portfolio.id}"]`)).toHaveCount(1);
+  await trade.getByLabel("投資組合", { exact: true }).selectOption(portfolio.id);
+  await expect(trade.getByLabel("交易帳戶", { exact: true }).locator(`option[value="${account.id}"]`)).toHaveCount(1);
+  await trade.getByLabel("交易帳戶", { exact: true }).selectOption(account.id);
+  await expect(trade.getByLabel("交易證券", { exact: true }).locator(`option[value="${security.id}"]`)).toHaveCount(1);
+  await trade.getByLabel("交易證券", { exact: true }).selectOption(security.id);
+  await trade.getByLabel("交易日期", { exact: true }).fill("2026-01-02");
+  await trade.getByLabel("交易股數").fill("10");
+  await trade.getByLabel("每股成交價").fill("100");
+  await trade.getByLabel("交易費用").fill("1");
+  await trade.getByLabel("歷史匯率（1 USD = HKD）").fill("7.8");
+  creating = page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/trades" && response.request().method() === "POST");
+  await trade.getByRole("button", { name: "儲存", exact: true }).click();
+  created = await creating; expect(created.status()).toBe(201);
+  await expect(trade).toHaveCount(0);
+  await expect(page.getByRole("article", { name: "2026-01-02 買入 10.00000000" })).toContainText("7807.800000");
+
+  stage("HOLDINGS");
+  await page.getByRole("navigation", { name: "手機主要導覽" }).getByRole("link", { name: "已記錄持倉" }).click();
+  const selectedPortfolio = page.getByLabel("持倉組合", { exact: true });
+  await expect(selectedPortfolio.locator(`option[value="${portfolio.id}"]`)).toHaveCount(1);
+  await selectedPortfolio.selectOption(portfolio.id);
+  const references = page.getByRole("region", { name: "組合涉及的證券" });
+  await references.getByRole("button", { name: "查看 MANUALDIV / NASDAQ 的已記錄持倉" }).click();
+  await page.getByLabel("持倉生效日（留空使用市場今日）").fill("2026-01-05");
+  await expect(page.getByText("有效日期：2026-01-05；已記錄歷史的完整性未驗證。")).toBeVisible();
+  const position = page.getByRole("article", { name: "帳戶持倉明細" });
+  await expect(position).toContainText("10.00000000"); await expect(position).toContainText("HKD 7807.800000");
+  stage("VALUATION");
+  await page.getByLabel("手動每股報價").fill("120");
+  await page.getByLabel("報價日期").fill("2026-01-05");
+  await page.getByLabel("報價來源").fill("Synthetic manual price");
+  await page.getByLabel("手動 USD/HKD 匯率").fill("7.9");
+  await page.getByLabel("匯率日期").fill("2026-01-05");
+  await page.getByLabel("匯率來源").fill("Synthetic valuation FX");
+  await page.getByRole("button", { name: "計算手動估值" }).click();
+  const value = page.locator('[aria-label="本頁手動估值結果"]');
+  await expect(value).toContainText("HKD 9480.000000"); await expect(value).toContainText("HKD 1672.200000");
+  await expect(value).toContainText("來源未經驗證；這不是 NAV");
+
+  stage("EVENT_OPEN");
+  await page.getByRole("navigation", { name: "手機主要導覽" }).getByRole("link", { name: "股息事件" }).click();
   await page.getByRole("button", { name: "新增人工股息事件", exact: true }).click();
   const eventSheet = page.getByRole("dialog", { name: "新增人工股息事件" });
   await reauthenticate(page, password);
@@ -101,7 +191,7 @@ test("manual event and direct receipt reach the account wallet and exact void", 
   const event = await eventResponse.json() as Schemas["DividendEventRecord"];
   expect(event).toMatchObject({ security_id: security.id, decision_kind: "MANUAL", currency: "USD", pay_date: "2026-01-06", document_verification: "NOT_ESTABLISHED", eligibility_scope: "NOT_ESTABLISHED" });
   await expect(eventSheet).toHaveCount(0);
-  expect(snapshot(event.id)).toMatchObject({ receipts: [], cash: [], audits: [], entitlement_count: 0, projection_count: 0, revision_count: 1, cash_count: 0, upstream_count: 0, job_count: 0 });
+  expect(snapshot(event.id)).toMatchObject({ receipts: [], cash: [], audits: [], entitlement_count: 0, projection_count: 0, revision_count: 1, cash_count: 2, trade_count: 1, upstream_count: 0, job_count: 0 });
 
   async function openReceiptPanel() {
     await page.goto("/dividends");
@@ -148,7 +238,7 @@ test("manual event and direct receipt reach the account wallet and exact void", 
   expect(afterReceipt.receipts).toEqual([[receipt.id, "ACTIVE", 1, 6125000, 48387500, 7900000000000, event.current_revision_id]]);
   expect(afterReceipt.cash).toEqual([[receipt.cash_entry_id, "PRIMARY", 6125000, 48387500, 7900000000000, null]]);
   expect(afterReceipt.audits).toContain("DIVIDEND_DIRECT_RECEIPT_RECORDED");
-  expect(afterReceipt).toMatchObject({ entitlement_count: 0, projection_count: 0, revision_count: 1, cash_count: 1, upstream_count: 0, job_count: 0 });
+  expect(afterReceipt).toMatchObject({ entitlement_count: 0, projection_count: 0, revision_count: 1, cash_count: 3, trade_count: 1, upstream_count: 0, job_count: 0 });
   stage("RECEIPT_REPLAY");
   const receiptHeaders = saved.request().headers();
   const receiptReplay = await page.request.post("/api/v1/dividends/direct-receipts", { headers: { Origin: origin, "X-CSRF-Token": receiptHeaders["x-csrf-token"]!,
@@ -165,7 +255,7 @@ test("manual event and direct receipt reach the account wallet and exact void", 
   await cashLink.focus(); await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/cash/accounts/${account.id}$`));
   const wallet = page.getByRole("listitem", { name: "USD 錢包" });
-  await expect(wallet).toContainText("USD 6.125000"); await expect(wallet).toContainText("HKD 48.387500");
+  await expect(wallet).toContainText("USD 1005.125000"); await expect(wallet).toContainText("HKD 7640.587500");
   await expect(wallet).toContainText("未知，不是零"); expect(snapshot(event.id, receipt.id)).toEqual(afterReceipt);
 
   stage("VOID_OPEN"); await page.setViewportSize({ width: 1440, height: 900 });
@@ -189,7 +279,7 @@ test("manual event and direct receipt reach the account wallet and exact void", 
   expect(afterVoid.cash).toEqual([[receipt.cash_entry_id, "PRIMARY", 6125000, 48387500, 7900000000000, null],
     [voided.reversal_entry_id, "REVERSAL", -6125000, -48387500, 7900000000000, receipt.cash_entry_id]]);
   expect(afterVoid.audits).toContain("DIVIDEND_DIRECT_RECEIPT_RECORDED"); expect(afterVoid.audits).toContain("DIVIDEND_DIRECT_RECEIPT_VOIDED");
-  expect(afterVoid).toMatchObject({ entitlement_count: 0, projection_count: 0, revision_count: 1, cash_count: 2, upstream_count: 0, job_count: 0 });
+  expect(afterVoid).toMatchObject({ entitlement_count: 0, projection_count: 0, revision_count: 1, cash_count: 4, trade_count: 1, upstream_count: 0, job_count: 0 });
   stage("VOID_REPLAY");
   const voidHeaders = reversed.request().headers();
   const replayVoid = await page.request.post(`/api/v1/dividends/direct-receipts/${receipt.id}/void`, { headers: { Origin: origin, "X-CSRF-Token": voidHeaders["x-csrf-token"]!,
@@ -201,7 +291,7 @@ test("manual event and direct receipt reach the account wallet and exact void", 
   await expect(afterPanel.getByRole("button", { name: `核對作廢直接收款 ${receipt.id}` })).toBeDisabled();
   await afterPanel.getByRole("link", { name: "查看此帳戶現金與期初" }).click();
   const reversedWallet = page.getByRole("listitem", { name: "USD 錢包" });
-  await expect(reversedWallet).toContainText("USD 0.000000"); await expect(reversedWallet).toContainText("HKD 0.000000");
+  await expect(reversedWallet).toContainText("USD 999.000000"); await expect(reversedWallet).toContainText("HKD 7592.200000");
   await expect(reversedWallet).toContainText("未知，不是零"); expect(snapshot(event.id, receipt.id)).toEqual(afterVoid);
 
   stage("REVISION_FENCE");
