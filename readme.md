@@ -86,6 +86,16 @@ The internal accounting modules use immutable Decimal values and deterministic a
 
 Pure dividend arithmetic keeps one current accrual per stable event/account, preserves actual partial receipts, rejects duplicate counting, and flags mixed-currency reconciliation rather than subtracting unlike amounts. An explicitly converted foreign collection fee retains full precision through net and HKD calculation; its fee FX is separate from valuation FX. This is a calculation library, not a dividend posting workflow. Missing quotes/FX and incomplete cash return unavailable metrics with reasons, not fabricated zeros. The unmodified financial fixtures and boundary tests exercise this library, including revision/receipt income separation.
 
+The internal `money_weighted_return` calculation provides an annualized XIRR fraction using
+Decimal arithmetic and actual elapsed calendar days divided by 365. It requires an explicit
+complete external-flow history and terminal HKD NAV: deposits are positive, withdrawals are
+negative, and internal transfers, trades, and dividend receipts are not external flows. It nets
+same-day cash flows and accepts a single investment-to-recovery sign change, for which the
+positive discount-factor root is unique. Missing or incomplete inputs, other cash-flow sign
+patterns, and rates outside the numerically supported search range return `NOT_COMPUTABLE`;
+they are not reported as zero or as an arbitrarily selected root. This is a tested domain
+building block, **not yet an exposed analytics endpoint** or a claim that NAV is available.
+
 ## Trade ledger API
 
 Trade create/read/list/revise/void operations are available at `/api/v1/trades`, with corresponding browser forms at `/transactions`. They require the authentication/CSRF/idempotency headers described above. This records financial history; it never submits an order to a broker.

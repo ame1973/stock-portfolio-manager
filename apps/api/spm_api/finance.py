@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from typing import Literal
 
@@ -370,3 +371,81 @@ def time_weighted_return(
                 return Metric(None, "NOT_COMPUTABLE")
             factor *= closing / opening
         return Metric(factor - ONE, "OK")
+
+
+def _discounted_flow_sign(terms: Sequence[tuple[int, Decimal]], log_growth: Decimal) -> int:
+    """Compare discounted flows after scaling by their largest exponential term."""
+    exponents = [-Decimal(days) * log_growth / Decimal(365) for days, _ in terms]
+    largest = max(exponents)
+    total = ZERO
+    for (_, amount), exponent in zip(terms, exponents, strict=True):
+        relative = exponent - largest
+        # Terms this small are below the working precision relative to the
+        # leading term; skipping them avoids wasting time on exponent underflow.
+        if relative > -200:
+            total += amount * relative.exp()
+    return (total > ZERO) - (total < ZERO)
+
+
+def money_weighted_return(
+    external_flows: Sequence[tuple[date, Decimal]] | None,
+    valuation_day: date,
+    terminal_nav_hkd: Decimal | None,
+    completeness: Completeness,
+) -> Metric:
+    """Calculate annualized XIRR for complete, conventional external portfolio flows.
+
+    Deposits into the portfolio are positive, withdrawals are negative, and the
+    terminal NAV is a separate nonnegative amount. All amounts are HKD cash
+    facts rather than trades, dividends, or account-internal transfers. A rate is
+    returned only when date-netted investor flows have exactly one sign change
+    from investment to recovery, ensuring a unique positive discount-factor root.
+    """
+    if completeness not in ("UNKNOWN", "PARTIAL", "COMPLETE"):
+        raise FinanceError("INVALID_COMPLETENESS", "Unknown cash completeness assertion")
+    if completeness != "COMPLETE" or external_flows is None or terminal_nav_hkd is None:
+        return Metric(None, "NOT_COMPUTABLE")
+    if type(valuation_day) is not date:
+        raise FinanceError("INVALID_EVENT", "Valuation requires a calendar date")
+    nav = exact_decimal(terminal_nav_hkd, 6, nonnegative=True)
+    with localcontext(prec=64, rounding=ROUND_HALF_UP):
+        investor_flows: dict[date, Decimal] = {valuation_day: nav}
+        for day, amount in external_flows:
+            if type(day) is not date:
+                raise FinanceError("INVALID_EVENT", "Cash flows require calendar dates")
+            if day > valuation_day:
+                return Metric(None, "NOT_COMPUTABLE")
+            cash = exact_decimal(amount, 6)
+            investor_flows[day] = investor_flows.get(day, ZERO) - cash
+        ordered = sorted((day, amount) for day, amount in investor_flows.items() if amount != ZERO)
+        if len(ordered) < 2 or ordered[0][1] >= ZERO or ordered[-1][1] <= ZERO:
+            return Metric(None, "NOT_COMPUTABLE")
+        signs = [amount > ZERO for _, amount in ordered]
+        if sum(left != right for left, right in zip(signs, signs[1:], strict=False)) != 1:
+            return Metric(None, "NOT_COMPUTABLE")
+        first_day = ordered[0][0]
+        terms = [((day - first_day).days, amount) for day, amount in ordered]
+
+        # Search log(1 + rate), so every trial rate stays strictly above -100%.
+        # One sign change makes the positive discount-factor root unique.
+        lower, upper = Decimal(-1), Decimal(1)
+        while _discounted_flow_sign(terms, lower) < 0 or _discounted_flow_sign(terms, upper) > 0:
+            if upper >= 256:
+                return Metric(None, "NOT_COMPUTABLE")
+            lower *= 2
+            upper *= 2
+        middle = ZERO
+        for _ in range(180):
+            middle = (lower + upper) / 2
+            sign = _discounted_flow_sign(terms, middle)
+            if sign == 0:
+                break
+            if sign > 0:
+                lower = middle
+            else:
+                upper = middle
+        rate = middle.exp() - 1
+        # Do not round an extremely negative, finite rate into a false exact -100%.
+        if not rate.is_finite() or rate <= -1:
+            return Metric(None, "NOT_COMPUTABLE")
+        return Metric(rate, "OK")
