@@ -8822,6 +8822,114 @@
         "title": "PortfolioCreate",
         "type": "object"
       },
+      "PortfolioSecurityHoldings": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "title": "As Of",
+            "type": "string"
+          },
+          "data_revision": {
+            "title": "Data Revision",
+            "type": "string"
+          },
+          "exchange_code": {
+            "title": "Exchange Code",
+            "type": "string"
+          },
+          "history_completeness": {
+            "const": "UNVERIFIED",
+            "default": "UNVERIFIED",
+            "title": "History Completeness",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecordedHolding"
+            },
+            "maxItems": 100,
+            "title": "Items",
+            "type": "array"
+          },
+          "next_after_account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After Account Id"
+          },
+          "portfolio_id": {
+            "format": "uuid",
+            "title": "Portfolio Id",
+            "type": "string"
+          },
+          "quality": {
+            "enum": [
+              "RECORDED",
+              "NEEDS_REVIEW"
+            ],
+            "title": "Quality",
+            "type": "string"
+          },
+          "quote_currency": {
+            "enum": [
+              "HKD",
+              "USD"
+            ],
+            "title": "Quote Currency",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "scope": {
+            "const": "CURRENT_CORRECTED_RECORDED_LEDGER",
+            "default": "CURRENT_CORRECTED_RECORDED_LEDGER",
+            "title": "Scope",
+            "type": "string"
+          },
+          "security_id": {
+            "format": "uuid",
+            "title": "Security Id",
+            "type": "string"
+          },
+          "snapshot_token": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Snapshot Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "portfolio_id",
+          "security_id",
+          "exchange_code",
+          "quote_currency",
+          "as_of",
+          "data_revision",
+          "snapshot_token",
+          "items",
+          "next_after_account_id",
+          "quality",
+          "reason"
+        ],
+        "title": "PortfolioSecurityHoldings",
+        "type": "object"
+      },
       "PortfolioUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -12528,6 +12636,90 @@
           "payment_scope"
         ],
         "title": "RecordedDeclarationSelection",
+        "type": "object"
+      },
+      "RecordedHolding": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "average_cost_hkd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Cost Hkd"
+          },
+          "cost_hkd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Hkd"
+          },
+          "quality": {
+            "enum": [
+              "RECORDED",
+              "NEEDS_REVIEW"
+            ],
+            "title": "Quality",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "realized_hkd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Realized Hkd"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "account_id",
+          "quantity",
+          "cost_hkd",
+          "average_cost_hkd",
+          "realized_hkd",
+          "quality",
+          "reason"
+        ],
+        "title": "RecordedHolding",
         "type": "object"
       },
       "RecordedReceipt": {
@@ -30835,6 +31027,195 @@
         "summary": "Update Portfolio",
         "tags": [
           "Master data"
+        ]
+      }
+    },
+    "/api/v1/portfolios/{portfolio_id}/securities/{security_id}/holdings": {
+      "get": {
+        "operationId": "get_recorded_holdings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "portfolio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Portfolio Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "security_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Security Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "as_of",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After Account Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_data_revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(0|[1-9][0-9]{0,18})$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Data Revision"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Holdings-Snapshot",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Holdings-Snapshot"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioSecurityHoldings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Holdings",
+        "tags": [
+          "Holdings"
         ]
       }
     },

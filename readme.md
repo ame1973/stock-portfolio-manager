@@ -2,7 +2,7 @@
 
 A self-hosted portfolio ledger for Hong Kong and US securities, designed for a single owner with multiple brokerage accounts. Monetary values use exact decimal arithmetic and historical exchange rates, not floating-point estimates.
 
-> **Development status:** authentication, master-data management, trade/cash/expense/transfer APIs, corporate-action terms, opening-cash corrections, native-wallet balance reads, source-only job enqueue/read/cancel, provider diagnostics, and exact observation read APIs are implemented. Responsive financial browser workflows include server-paginated desktop tables, versioned side-panel/full-screen editors, and accessible navigation. The source workspace at `/data-center` provides local/recorded diagnostics, exact observations, explicit source-only queueing, job progress/cancellation and owned schedules. Reauthenticated provider policies, private credential import, explicit owner-scoped runtime selection and responsive settings at `/settings/providers` are implemented; imports remain disabled until separately enabled. Protected cited-source creation, responsive quotation forms and owner-scoped split-basis declaration APIs are implemented. The `/dividends` workspace shows retained event decisions, independently loaded rejection state and paginated histories, and provides reauthenticated manual event creation, revision, override, acceptance, rejection and withdrawal. The linked `/dividends/candidates` page shows candidate terms, source associations and revision comparisons, permits explicit create/revise decisions with manually entered or explicitly selected source IDs and hashes, and provides reauthenticated creation of a distinct event from a complete candidate. The event workspace also permits explicit association with a selected existing event and rejection resolution, plus account tax/fee estimate selections, histories and reauthenticated explicit setting forms. It also provides explicitly confirmed, unverified recorded-projection history and writing, with the event-revision fence described below, and a reauthenticated receipt form when an existing legacy entitlement is available. The source-observation workspace also supports explicit cited split-basis declaration creation. Authenticated economic projections, receipt reconciliation, valuations, and encrypted offline/backup features remain under development. Unallocated corporate actions remain explicit reviews, not successful valuations. This is not a complete portfolio application or a production release. No live provider coverage or target NAS validation is claimed.
+> **Development status:** authentication, master-data management, trade/cash/expense/transfer APIs, corporate-action terms, opening-cash corrections, native-wallet balance reads, source-only job enqueue/read/cancel, provider diagnostics, and exact observation read APIs are implemented. Responsive financial browser workflows include server-paginated desktop tables, versioned side-panel/full-screen editors, and accessible navigation. The source workspace at `/data-center` provides local/recorded diagnostics, exact observations, explicit source-only queueing, job progress/cancellation and owned schedules. Reauthenticated provider policies, private credential import, explicit owner-scoped runtime selection and responsive settings at `/settings/providers` are implemented; imports remain disabled until separately enabled. Protected cited-source creation, responsive quotation forms and owner-scoped split-basis declaration APIs are implemented. The `/dividends` workspace shows retained event decisions, independently loaded rejection state and paginated histories, and provides reauthenticated manual event creation, revision, override, acceptance, rejection and withdrawal. The linked `/dividends/candidates` page shows candidate terms, source associations and revision comparisons, permits explicit create/revise decisions with manually entered or explicitly selected source IDs and hashes, and provides reauthenticated creation of a distinct event from a complete candidate. The event workspace also permits explicit association with a selected existing event and rejection resolution, plus account tax/fee estimate selections, histories and reauthenticated explicit setting forms. It also provides explicitly confirmed, unverified recorded-projection history and writing, with the event-revision fence described below, and a reauthenticated receipt form when an existing legacy entitlement is available. The source-observation workspace also supports explicit cited split-basis declaration creation. A private recorded-holdings API now replays one portfolio/security across its accounts, with unverified-history and action-review safeguards; the holdings browser is not yet implemented. Authenticated economic projections, receipt reconciliation, valuations, and encrypted offline/backup features remain under development. Unallocated corporate actions remain explicit reviews, not successful valuations. This is not a complete portfolio application or a production release. No live provider coverage or target NAS validation is claimed.
 
 ## Local development
 
@@ -95,6 +95,49 @@ positive discount-factor root is unique. Missing or incomplete inputs, other cas
 patterns, and rates outside the numerically supported search range return `NOT_COMPUTABLE`;
 they are not reported as zero or as an arbitrarily selected root. This is a tested domain
 building block, **not yet an exposed analytics endpoint** or a claim that NAV is available.
+
+## Recorded holdings API
+
+`GET /api/v1/portfolios/{portfolio_id}/securities/{security_id}/holdings` reads one
+owned portfolio and one market-qualified security. It uses the current corrected
+trade, stock-transfer and corporate-action facts from one database snapshot. Each
+account with a recorded active event appears separately, including a fully closed
+position when its realized result remains relevant. Archived accounts with recorded
+facts remain readable; a scheduled trade is not activated by a read or by time passing.
+No facts, cash entries, audit records or projections are written by this endpoint.
+
+- `as_of` is an inclusive exchange-local calendar date and defaults to that security's
+  market-local today. Future dates are rejected. An earlier `as_of` applies **current
+  corrections** to that effective-date view; it is not a reconstruction of what the
+  application knew on that date.
+- Quantity is an eight-place decimal string. Cost, average cost and realized HKD are
+  decimal strings derived from each account's own replay and the transactions' locked
+  historical HKD bookings. Proportional allocations and average cost retain the replay
+  engine's 64-significant-digit Decimal context instead of rounding intermediate
+  calculations to persisted money scale. Average cost is null for zero shares.
+- `quality=RECORDED` means the selected recorded facts were replayable; it does **not**
+  assert that the owner's brokerage history is complete or independently verified.
+  The response always states `history_completeness=UNVERIFIED`. Empty results do not
+  establish that an account has no real-world holdings.
+- Unallocated actions affecting recorded shares, fractional split residues, pending
+  trade FX, unverifiable retired trade history, missing or inconsistent fact evidence,
+  and other replay failures produce `NEEDS_REVIEW`. Numeric values are null for the
+  entire affected portfolio/security scope, not a published partial prefix. A failure
+  in a different security does not silently alter this security's replay.
+- `limit` is 1–100. If `next_after_account_id` is present, continue with
+  `after_account_id=next_after_account_id`, the returned `as_of`,
+  `expected_data_revision=data_revision`, and the returned `snapshot_token` in the
+  `X-Holdings-Snapshot` request header. The session-keyed opaque token fences the full
+  recorded result, including evidence-quality changes that need
+  not increment the portfolio revision. A changed result returns 409 `HOLDINGS_CHANGED`;
+  restart from the first page. Do not treat the token as an authorization grant or
+  store it persistently. Results and token are private and the response is `no-store`.
+
+This is an API foundation, not a holdings browser, quote, live valuation, complete
+ledger assertion, portfolio NAV or release-readiness claim. No database migration is
+needed for this read. The endpoint currently replays the complete selected security's
+recorded account history for each page; representative large-history performance has
+not been verified.
 
 ## Trade ledger API
 

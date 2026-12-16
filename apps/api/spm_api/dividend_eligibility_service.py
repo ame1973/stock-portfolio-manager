@@ -545,6 +545,30 @@ def _actions(con: Connection, security: str, observed: list[datetime]) -> None:
     _chains(con, rows, "ACTION", None, observed)
 
 
+@dataclass(frozen=True, slots=True)
+class RecordedLedgerScope:
+    """Validated recorded fact lineage, not evidence of complete brokerage history."""
+
+    accounts: tuple[str, ...] = field(repr=False)
+    retired_trades: bool
+    unverified_trades: bool
+    reviewed_creation_gap: bool
+    observed: tuple[datetime, ...] = field(repr=False)
+
+
+def recorded_ledger_scope(
+    con: Connection, owner: str, portfolio: str, security: str
+) -> RecordedLedgerScope:
+    """Validate account ownership, fact chains and action evidence in the caller's snapshot."""
+    account_ids = _accounts(con, owner, portfolio)
+    observed: list[datetime] = []
+    retired, unverified, reviewed = _fact_scope(
+        con, owner, portfolio, security, set(account_ids), observed
+    )
+    _actions(con, security, observed)
+    return RecordedLedgerScope(tuple(account_ids), retired, unverified, reviewed, tuple(observed))
+
+
 def get(
     con: Connection,
     owner_id: UUID,
@@ -608,13 +632,13 @@ def get(
         revision = portfolio["data_revision"]
         if type(revision) is not int or not 0 <= revision <= INT64_MAX:
             raise ValueError("Invalid portfolio data revision")
-        account_ids = _accounts(con, str(owner_id), str(portfolio_id))
+        scope = recorded_ledger_scope(con, str(owner_id), str(portfolio_id), str(security_id))
+        account_ids = scope.accounts
         account_set = set(account_ids)
-        observed: list[datetime] = []
-        retired_trades, unverified_trades, reviewed_creation_gap = _fact_scope(
-            con, str(owner_id), str(portfolio_id), str(security_id), account_set, observed
-        )
-        _actions(con, str(security_id), observed)
+        observed = scope.observed
+        retired_trades = scope.retired_trades
+        unverified_trades = scope.unverified_trades
+        reviewed_creation_gap = scope.reviewed_creation_gap
         events, unresolved = history_events(con, str(portfolio_id))
         for event in events:
             operation = event.operation

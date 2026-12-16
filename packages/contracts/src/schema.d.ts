@@ -1266,6 +1266,23 @@ export interface paths {
         patch: operations["update_portfolio"];
         trace?: never;
     };
+    "/api/v1/portfolios/{portfolio_id}/securities/{security_id}/holdings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Holdings */
+        get: operations["get_recorded_holdings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/provider-profiles": {
         parameters: {
             query?: never;
@@ -5391,6 +5408,58 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** PortfolioSecurityHoldings */
+        PortfolioSecurityHoldings: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Data Revision */
+            data_revision: string;
+            /** Exchange Code */
+            exchange_code: string;
+            /**
+             * History Completeness
+             * @default UNVERIFIED
+             * @constant
+             */
+            history_completeness: "UNVERIFIED";
+            /** Items */
+            items: components["schemas"]["RecordedHolding"][];
+            /** Next After Account Id */
+            next_after_account_id: string | null;
+            /**
+             * Portfolio Id
+             * Format: uuid
+             */
+            portfolio_id: string;
+            /**
+             * Quality
+             * @enum {string}
+             */
+            quality: "RECORDED" | "NEEDS_REVIEW";
+            /**
+             * Quote Currency
+             * @enum {string}
+             */
+            quote_currency: "HKD" | "USD";
+            /** Reason */
+            reason: string | null;
+            /**
+             * Scope
+             * @default CURRENT_CORRECTED_RECORDED_LEDGER
+             * @constant
+             */
+            scope: "CURRENT_CORRECTED_RECORDED_LEDGER";
+            /**
+             * Security Id
+             * Format: uuid
+             */
+            security_id: string;
+            /** Snapshot Token */
+            snapshot_token: string;
+        };
         /** PortfolioUpdate */
         PortfolioUpdate: {
             /** Cash Completeness */
@@ -6993,6 +7062,29 @@ export interface components {
              * @constant
              */
             source_link_scope: "NOT_ESTABLISHED";
+        };
+        /** RecordedHolding */
+        RecordedHolding: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Average Cost Hkd */
+            average_cost_hkd: string | null;
+            /** Cost Hkd */
+            cost_hkd: string | null;
+            /**
+             * Quality
+             * @enum {string}
+             */
+            quality: "RECORDED" | "NEEDS_REVIEW";
+            /** Quantity */
+            quantity: string | null;
+            /** Realized Hkd */
+            realized_hkd: string | null;
+            /** Reason */
+            reason: string | null;
         };
         /** RecordedReceipt */
         RecordedReceipt: {
@@ -17333,6 +17425,90 @@ export interface operations {
             };
             /** @description Precondition Failed */
             412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_recorded_holdings: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+                limit?: number;
+                after_account_id?: string | null;
+                expected_data_revision?: string | null;
+            };
+            header?: {
+                "X-Holdings-Snapshot"?: string | null;
+            };
+            path: {
+                portfolio_id: string;
+                security_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioSecurityHoldings"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

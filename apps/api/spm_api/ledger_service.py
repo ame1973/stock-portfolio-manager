@@ -246,10 +246,23 @@ def rebase_cash_changes(
             rebase_opening(con, owner, account, operation_id, request_id)
 
 
-def history_events(con: Connection, portfolio: str) -> tuple[list[Event], list[RowMapping]]:
+def history_events(
+    con: Connection,
+    portfolio: str,
+    *,
+    security: str | None = None,
+    as_of: date | None = None,
+) -> tuple[list[Event], list[RowMapping]]:
+    """Load selected facts; optional filters never change the existing full-history callers."""
+    params = {"p": portfolio, "security": security, "day": as_of.isoformat() if as_of else None}
     events: list[Event] = []
     for row in con.execute(
-        text("SELECT * FROM trades WHERE portfolio_id=:p AND status='ACTIVE'"), {"p": portfolio}
+        text(
+            "SELECT * FROM trades WHERE portfolio_id=:p AND status='ACTIVE' "
+            "AND (:security IS NULL OR security_id=:security) "
+            "AND (:day IS NULL OR trade_date<=:day)"
+        ),
+        params,
     ).mappings():
         if row["booked_hkd_micro"] is None:
             raise FinanceError("MISSING_FX", "An active trade has no locked HKD amount")
@@ -273,9 +286,11 @@ def history_events(con: Connection, portfolio: str) -> tuple[list[Event], list[R
     for row in con.execute(
         text(
             "SELECT * FROM security_transfers WHERE portfolio_id=:p "
-            "AND status='ACTIVE' AND is_current=1"
+            "AND status='ACTIVE' AND is_current=1 "
+            "AND (:security IS NULL OR security_id=:security) "
+            "AND (:day IS NULL OR transfer_date<=:day)"
         ),
-        {"p": portfolio},
+        params,
     ).mappings():
         events.append(
             Event(
@@ -295,11 +310,13 @@ def history_events(con: Connection, portfolio: str) -> tuple[list[Event], list[R
     for row in con.execute(
         text("""
         SELECT c.* FROM corporate_actions c WHERE c.is_current=1 AND c.status!='VOID'
+        AND (:security IS NULL OR c.security_id=:security)
+        AND (:day IS NULL OR c.effective_date<=:day)
         AND (EXISTS(SELECT 1 FROM trades t WHERE t.security_id=c.security_id AND t.portfolio_id=:p)
              OR EXISTS(SELECT 1 FROM security_transfers s
                        WHERE s.security_id=c.security_id AND s.portfolio_id=:p))
     """),
-        {"p": portfolio},
+        params,
     ).mappings():
         if row["security_id"] not in securities or row["action_type"] == "SYMBOL_CHANGE":
             continue

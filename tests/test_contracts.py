@@ -43,6 +43,10 @@ def test_executable_openapi_is_generated_and_matches_implemented_baseline() -> N
     identifiers = [op["operationId"] for op in actual.values()]
     assert len(identifiers) == len(set(identifiers))
     extensions = {
+        (
+            "/api/v1/portfolios/{portfolio_id}/securities/{security_id}/holdings",
+            "get",
+        ): "get_recorded_holdings",
         ("/api/v1/trades/{id}/audit-origin", "get"): "get_trade_audit_origin",
         ("/api/v1/trades/{id}/audit-origin/recover", "post"): "recover_trade_audit_origin",
         ("/api/v1/trades/{id}/history-review", "get"): "get_trade_history_review",
@@ -249,6 +253,34 @@ def test_authentication_and_write_security_are_declared_in_the_contract() -> Non
             }
             for name in ("X-CSRF-Token", "Idempotency-Key"):
                 assert headers[name]["required"] is True
+
+
+def test_recorded_holdings_contract_is_private_bounded_and_unverified() -> None:
+    spec = create_app().openapi()
+    path = "/api/v1/portfolios/{portfolio_id}/securities/{security_id}/holdings"
+    operation = spec["paths"][path]["get"]
+    assert operation["operationId"] == "get_recorded_holdings"
+    assert operation["security"] == [{"cookieAuth": []}]
+    params = {item["name"]: item for item in operation["parameters"]}
+    assert params["limit"]["schema"]["maximum"] == 100
+    assert {
+        "as_of",
+        "after_account_id",
+        "expected_data_revision",
+        "X-Holdings-Snapshot",
+    } <= set(params)
+    page = spec["components"]["schemas"]["PortfolioSecurityHoldings"]
+    record = spec["components"]["schemas"]["RecordedHolding"]
+    assert page["additionalProperties"] is record["additionalProperties"] is False
+    assert page["properties"]["items"]["maxItems"] == 100
+    assert page["properties"]["history_completeness"]["const"] == "UNVERIFIED"
+    assert page["properties"]["scope"]["const"] == "CURRENT_CORRECTED_RECORDED_LEDGER"
+    assert page["properties"]["snapshot_token"]["pattern"] == r"^[0-9a-f]{64}$"
+    for field in ("quantity", "cost_hkd", "average_cost_hkd", "realized_hkd"):
+        assert {option["type"] for option in record["properties"][field]["anyOf"]} == {
+            "string",
+            "null",
+        }
 
 
 def test_evidence_review_contract_is_private_bounded_and_unverified() -> None:
