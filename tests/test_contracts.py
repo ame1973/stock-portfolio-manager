@@ -44,6 +44,10 @@ def test_executable_openapi_is_generated_and_matches_implemented_baseline() -> N
     assert len(identifiers) == len(set(identifiers))
     extensions = {
         (
+            "/api/v1/portfolios/{portfolio_id}/recorded-securities",
+            "get",
+        ): "list_recorded_portfolio_securities",
+        (
             "/api/v1/portfolios/{portfolio_id}/securities/{security_id}/holdings",
             "get",
         ): "get_recorded_holdings",
@@ -253,6 +257,26 @@ def test_authentication_and_write_security_are_declared_in_the_contract() -> Non
             }
             for name in ("X-CSRF-Token", "Idempotency-Key"):
                 assert headers[name]["required"] is True
+
+
+def test_recorded_security_discovery_contract_is_private_and_not_a_position() -> None:
+    spec = create_app().openapi()
+    path = "/api/v1/portfolios/{portfolio_id}/recorded-securities"
+    operation = spec["paths"][path]["get"]
+    assert operation["operationId"] == "list_recorded_portfolio_securities"
+    assert operation["security"] == [{"cookieAuth": []}]
+    params = {item["name"]: item for item in operation["parameters"]}
+    assert params["limit"]["schema"]["maximum"] == 100
+    assert {"after_security_id", "expected_data_revision", "X-Holdings-Snapshot"} <= set(params)
+    assert params["X-Holdings-Snapshot"]["in"] == "header"
+    page = spec["components"]["schemas"]["PortfolioSecurityReferences"]
+    row = spec["components"]["schemas"]["RecordedSecurityReference"]
+    assert page["additionalProperties"] is row["additionalProperties"] is False
+    assert page["properties"]["items"]["maxItems"] == 100
+    assert page["properties"]["scope"]["const"] == "RECORDED_SECURITY_REFERENCES_ONLY"
+    assert page["properties"]["history_completeness"]["const"] == "UNVERIFIED"
+    assert page["properties"]["current_position"]["const"] == "NOT_ESTABLISHED"
+    assert not {"quantity", "cost_hkd", "market_value_hkd"} & row["properties"].keys()
 
 
 def test_recorded_holdings_contract_is_private_bounded_and_unverified() -> None:

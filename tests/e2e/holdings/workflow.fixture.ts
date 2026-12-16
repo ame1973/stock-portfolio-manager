@@ -38,12 +38,22 @@ test("real recorded trades reach the responsive private holdings browser", async
   const source = await create(page, "accounts", { portfolio_id: portfolio.id, broker_id: broker.id, name: "Synthetic source account", default_currency: "USD" });
   const target = await create(page, "accounts", { portfolio_id: portfolio.id, broker_id: broker.id, name: "Synthetic second account", default_currency: "USD" });
   const security = await create(page, "securities", { exchange_code: "NASDAQ", display_ticker: "HOLDSYN", name: "Synthetic holdings security", quote_currency: "USD", identifier_effective_from: "2020-01-01" });
+  const futureSecurity = await create(page, "securities", { exchange_code: "NASDAQ", display_ticker: "DRAFTSYN", name: "Synthetic future-only security", quote_currency: "USD", identifier_effective_from: "2020-01-01" });
+  const unused = await create(page, "securities", { exchange_code: "NASDAQ", display_ticker: "UNUSEDSYN", name: "Synthetic unused security", quote_currency: "USD", identifier_effective_from: "2020-01-01" });
   const common = { portfolio_id: portfolio.id, security_id: security.id, currency: "USD", fx_rate_hkd: "7.8", tax: "0" };
   await create(page, "trades", { ...common, account_id: source.id, side: "BUY", trade_date: "2026-01-01", quantity: "10", price: "100", fee: "1" });
   await create(page, "trades", { ...common, account_id: source.id, side: "SELL", trade_date: "2026-01-02", quantity: "4", price: "120", fee: "2" });
   await create(page, "trades", { ...common, account_id: target.id, side: "BUY", trade_date: "2026-01-02", quantity: "3", price: "40", fee: "0" });
   const draft = await create(page, "trades", { ...common, account_id: source.id, side: "BUY", trade_date: "2050-01-01", quantity: "99", price: "1", fee: "0", fx_rate_hkd: null });
   expect(draft.status).toBe("DRAFT_SCHEDULED");
+  const futureOnly = await create(page, "trades", { ...common, security_id: futureSecurity.id, account_id: source.id, side: "BUY", trade_date: "2050-01-01", quantity: "2", price: "1", fee: "0", fx_rate_hkd: null });
+  expect(futureOnly.status).toBe("DRAFT_SCHEDULED");
+  const references = await page.request.get(`/api/v1/portfolios/${portfolio.id}/recorded-securities`);
+  expect(references.status()).toBe(200); expect(references.headers()["cache-control"]).toBe("no-store");
+  const listed = await references.json() as components["schemas"]["PortfolioSecurityReferences"];
+  expect(listed.items.map(item => item.security_id).sort()).toEqual([security.id, futureSecurity.id].sort());
+  expect(listed.items.map(item => item.security_id)).not.toContain(unused.id);
+  expect(listed.current_position).toBe("NOT_ESTABLISHED");
   const endpoint = `/api/v1/portfolios/${portfolio.id}/securities/${security.id}/holdings`;
   const server = await page.request.get(`${endpoint}?as_of=2026-01-05`);
   expect(server.status()).toBe(200); expect(server.headers()["cache-control"]).toBe("no-store");
@@ -55,7 +65,11 @@ test("real recorded trades reach the responsive private holdings browser", async
   expect(second.quantity).toBe("3.00000000"); expect(second.cost_hkd).toMatch(/^936(\.0+)?$/);
   expect(recorded.history_completeness).toBe("UNVERIFIED");
   const anonymous = await request.newContext({ baseURL: origin });
-  try { expect((await anonymous.get(endpoint)).status()).toBe(401); } finally { await anonymous.dispose(); }
+  try {
+    expect((await anonymous.get(endpoint)).status()).toBe(401);
+    const deniedReferences = await anonymous.get(`/api/v1/portfolios/${portfolio.id}/recorded-securities`);
+    expect(deniedReferences.status()).toBe(401); expect(deniedReferences.headers()["cache-control"]).toBe("no-store");
+  } finally { await anonymous.dispose(); }
 
   stage("RESPONSIVE");
   for (const width of [360, 768, 1440]) {
@@ -79,7 +93,16 @@ test("real recorded trades reach the responsive private holdings browser", async
     }
     stage(`VIEW_${width}_SELECT`);
     await page.getByLabel("持倉組合", { exact: true }).selectOption(portfolio.id);
-    await page.getByLabel("持倉證券", { exact: true }).selectOption(security.id);
+    const list = page.getByRole("region", { name: "組合涉及的證券" });
+    await expect(list).toContainText("清單不是目前持倉");
+    await expect(list.getByRole("button", { name: "查看 DRAFTSYN / NASDAQ 的已記錄持倉" })).toBeVisible();
+    await expect(list.getByRole("button", { name: "查看 UNUSEDSYN / NASDAQ 的已記錄持倉" })).toHaveCount(0);
+    if (width === 360) {
+      await list.getByRole("button", { name: "查看 DRAFTSYN / NASDAQ 的已記錄持倉" }).click();
+      await expect(page.getByText(/此範圍沒有已記錄的生效交易或轉倉/)).toBeVisible();
+    }
+    await list.getByRole("button", { name: "查看 HOLDSYN / NASDAQ 的已記錄持倉" }).click();
+    await expect(page.getByLabel("持倉證券", { exact: true })).toHaveValue(security.id);
     await page.getByLabel("持倉生效日（留空使用市場今日）").fill("2026-01-05");
     await expect(page.getByText("有效日期：2026-01-05；已記錄歷史的完整性未驗證。")).toBeVisible();
     await expect(page.getByText(/帳簿完整性未驗證；此處沒有市價/)).toBeVisible();
@@ -124,4 +147,5 @@ test("real recorded trades reach the responsive private holdings browser", async
   await page.getByRole("button", { name: "登出" }).click();
   await expect(page.getByRole("button", { name: "登入" })).toBeVisible();
   expect((await page.request.get(endpoint)).status()).toBe(401);
+  expect((await page.request.get(`/api/v1/portfolios/${portfolio.id}/recorded-securities`)).status()).toBe(401);
 });

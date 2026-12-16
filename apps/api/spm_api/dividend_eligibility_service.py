@@ -556,17 +556,32 @@ class RecordedLedgerScope:
     observed: tuple[datetime, ...] = field(repr=False)
 
 
-def recorded_ledger_scope(
+def recorded_fact_scope(
     con: Connection, owner: str, portfolio: str, security: str
 ) -> RecordedLedgerScope:
-    """Validate account ownership, fact chains and action evidence in the caller's snapshot."""
+    """Validate owned account and trade/transfer lineage without adopting action effects."""
     account_ids = _accounts(con, owner, portfolio)
     observed: list[datetime] = []
     retired, unverified, reviewed = _fact_scope(
         con, owner, portfolio, security, set(account_ids), observed
     )
-    _actions(con, security, observed)
     return RecordedLedgerScope(tuple(account_ids), retired, unverified, reviewed, tuple(observed))
+
+
+def recorded_ledger_scope(
+    con: Connection, owner: str, portfolio: str, security: str
+) -> RecordedLedgerScope:
+    """Validate account ownership, fact chains and action evidence in the caller's snapshot."""
+    scope = recorded_fact_scope(con, owner, portfolio, security)
+    observed = list(scope.observed)
+    _actions(con, security, observed)
+    return RecordedLedgerScope(
+        scope.accounts,
+        scope.retired_trades,
+        scope.unverified_trades,
+        scope.reviewed_creation_gap,
+        tuple(observed),
+    )
 
 
 def get(

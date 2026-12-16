@@ -8930,6 +8930,72 @@
         "title": "PortfolioSecurityHoldings",
         "type": "object"
       },
+      "PortfolioSecurityReferences": {
+        "additionalProperties": false,
+        "properties": {
+          "current_position": {
+            "const": "NOT_ESTABLISHED",
+            "default": "NOT_ESTABLISHED",
+            "title": "Current Position",
+            "type": "string"
+          },
+          "data_revision": {
+            "title": "Data Revision",
+            "type": "string"
+          },
+          "history_completeness": {
+            "const": "UNVERIFIED",
+            "default": "UNVERIFIED",
+            "title": "History Completeness",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecordedSecurityReference"
+            },
+            "maxItems": 100,
+            "title": "Items",
+            "type": "array"
+          },
+          "next_after_security_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After Security Id"
+          },
+          "portfolio_id": {
+            "format": "uuid",
+            "title": "Portfolio Id",
+            "type": "string"
+          },
+          "scope": {
+            "const": "RECORDED_SECURITY_REFERENCES_ONLY",
+            "default": "RECORDED_SECURITY_REFERENCES_ONLY",
+            "title": "Scope",
+            "type": "string"
+          },
+          "snapshot_token": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Snapshot Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "portfolio_id",
+          "data_revision",
+          "snapshot_token",
+          "items",
+          "next_after_security_id"
+        ],
+        "title": "PortfolioSecurityReferences",
+        "type": "object"
+      },
       "PortfolioUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -13200,6 +13266,56 @@
           "payment_scope"
         ],
         "title": "RecordedReconciliation",
+        "type": "object"
+      },
+      "RecordedSecurityReference": {
+        "additionalProperties": false,
+        "properties": {
+          "display_ticker": {
+            "title": "Display Ticker",
+            "type": "string"
+          },
+          "exchange_code": {
+            "title": "Exchange Code",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quote_currency": {
+            "enum": [
+              "HKD",
+              "USD"
+            ],
+            "title": "Quote Currency",
+            "type": "string"
+          },
+          "security_id": {
+            "format": "uuid",
+            "title": "Security Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "DELISTED",
+              "UNKNOWN"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "security_id",
+          "display_ticker",
+          "exchange_code",
+          "name",
+          "quote_currency",
+          "status"
+        ],
+        "title": "RecordedSecurityReference",
         "type": "object"
       },
       "RecordedSourcePage": {
@@ -31027,6 +31143,167 @@
         "summary": "Update Portfolio",
         "tags": [
           "Master data"
+        ]
+      }
+    },
+    "/api/v1/portfolios/{portfolio_id}/recorded-securities": {
+      "get": {
+        "operationId": "list_recorded_portfolio_securities",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "portfolio_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Portfolio Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_security_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After Security Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_data_revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(0|[1-9][0-9]{0,18})$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Data Revision"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Holdings-Snapshot",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Holdings-Snapshot"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortfolioSecurityReferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Recorded Portfolio Securities",
+        "tags": [
+          "Holdings"
         ]
       }
     },

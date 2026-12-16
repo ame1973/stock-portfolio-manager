@@ -36,8 +36,8 @@ node tests/e2e/holdings/check.mjs
 
 The runner requires Node 24, the project's `.venv` and an installed Playwright Chromium
 browser. It starts the actual API and built SPA on loopback with a new private synthetic
-SQLite database, exercises recorded trades and holdings at 360, 768 and 1440 pixels,
-and checks review, retry, privacy and logout. It does not contact a provider or NAS and
+SQLite database, exercises recorded trades, security discovery and holdings at 360,
+768 and 1440 pixels, and checks review, retry, privacy and logout. It does not contact a provider or NAS and
 is not a substitute for the full release or target-environment gates. Browser traces,
 videos, screenshots and private failure details are disabled for this fixture.
 

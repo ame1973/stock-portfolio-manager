@@ -2,7 +2,7 @@
 
 A self-hosted portfolio ledger for Hong Kong and US securities, designed for a single owner with multiple brokerage accounts. Monetary values use exact decimal arithmetic and historical exchange rates, not floating-point estimates.
 
-> **Development status:** authentication, master-data management, trade/cash/expense/transfer APIs, corporate-action terms, opening-cash corrections, native-wallet balance reads, source-only job enqueue/read/cancel, provider diagnostics, and exact observation read APIs are implemented. Responsive financial browser workflows include server-paginated desktop tables, versioned side-panel/full-screen editors, and accessible navigation. The source workspace at `/data-center` provides local/recorded diagnostics, exact observations, explicit source-only queueing, job progress/cancellation and owned schedules. Reauthenticated provider policies, private credential import, explicit owner-scoped runtime selection and responsive settings at `/settings/providers` are implemented; imports remain disabled until separately enabled. Protected cited-source creation, responsive quotation forms and owner-scoped split-basis declaration APIs are implemented. The `/dividends` workspace shows retained event decisions, independently loaded rejection state and paginated histories, and provides reauthenticated manual event creation, revision, override, acceptance, rejection and withdrawal. The linked `/dividends/candidates` page shows candidate terms, source associations and revision comparisons, permits explicit create/revise decisions with manually entered or explicitly selected source IDs and hashes, and provides reauthenticated creation of a distinct event from a complete candidate. The event workspace also permits explicit association with a selected existing event and rejection resolution, plus account tax/fee estimate selections, histories and reauthenticated explicit setting forms. It also provides explicitly confirmed, unverified recorded-projection history and writing, with the event-revision fence described below, and a reauthenticated receipt form when an existing legacy entitlement is available. The source-observation workspace also supports explicit cited split-basis declaration creation. A private recorded-holdings API and responsive `/portfolio` browser replay one selected portfolio/security across its accounts, with unverified-history and action-review safeguards. Authenticated economic projections, receipt reconciliation, valuations, and encrypted offline/backup features remain under development. Unallocated corporate actions remain explicit reviews, not successful valuations. This is not a complete portfolio application or a production release. No live provider coverage or target NAS validation is claimed.
+> **Development status:** authentication, master-data management, trade/cash/expense/transfer APIs, corporate-action terms, opening-cash corrections, native-wallet balance reads, source-only job enqueue/read/cancel, provider diagnostics, and exact observation read APIs are implemented. Responsive financial browser workflows include server-paginated desktop tables, versioned side-panel/full-screen editors, and accessible navigation. The source workspace at `/data-center` provides local/recorded diagnostics, exact observations, explicit source-only queueing, job progress/cancellation and owned schedules. Reauthenticated provider policies, private credential import, explicit owner-scoped runtime selection and responsive settings at `/settings/providers` are implemented; imports remain disabled until separately enabled. Protected cited-source creation, responsive quotation forms and owner-scoped split-basis declaration APIs are implemented. The `/dividends` workspace shows retained event decisions, independently loaded rejection state and paginated histories, and provides reauthenticated manual event creation, revision, override, acceptance, rejection and withdrawal. The linked `/dividends/candidates` page shows candidate terms, source associations and revision comparisons, permits explicit create/revise decisions with manually entered or explicitly selected source IDs and hashes, and provides reauthenticated creation of a distinct event from a complete candidate. The event workspace also permits explicit association with a selected existing event and rejection resolution, plus account tax/fee estimate selections, histories and reauthenticated explicit setting forms. It also provides explicitly confirmed, unverified recorded-projection history and writing, with the event-revision fence described below, and a reauthenticated receipt form when an existing legacy entitlement is available. The source-observation workspace also supports explicit cited split-basis declaration creation. A private recorded-security discovery API and responsive `/portfolio` browser help select securities referenced by a portfolio, then replay one selected security across its accounts with unverified-history and action-review safeguards. Authenticated economic projections, receipt reconciliation, valuations, and encrypted offline/backup features remain under development. Unallocated corporate actions remain explicit reviews, not successful valuations. This is not a complete portfolio application or a production release. No live provider coverage or target NAS validation is claimed.
 
 ## Local development
 
@@ -97,6 +97,29 @@ they are not reported as zero or as an arbitrarily selected root. This is a test
 building block, **not yet an exposed analytics endpoint** or a claim that NAV is available.
 
 ## Recorded holdings API
+
+`GET /api/v1/portfolios/{portfolio_id}/recorded-securities` lists distinct securities
+referenced by that owned portfolio's retained trades or stock transfers. It includes
+superseded and void records and future drafts; it is **not** a list of current holdings
+or evidence of complete brokerage history. Results use the current security catalogue's
+display name and ticker, not a reconstructed historical identifier. A security known to
+the catalogue but never referenced by these recorded facts is not listed. An empty list
+does not establish zero real holdings. Inconsistent cross-portfolio account links,
+missing catalogue identities, invalid exchange/currency associations or unverifiable
+trade/transfer lineage fail the complete discovery read instead of silently dropping
+or misattributing references. For example, a retired trade without a verifiable retained
+origin blocks the list; this does not repair or delete it. Action evidence is checked
+when the selected security's holdings are replayed, not inferred from this reference list.
+
+The response explicitly declares `scope=RECORDED_SECURITY_REFERENCES_ONLY`,
+`history_completeness=UNVERIFIED`, and `current_position=NOT_ESTABLISHED`; it returns no
+financial values. `limit` is 1–100. To continue after `next_after_security_id`, send it
+as `after_security_id`, the returned revision as `expected_data_revision`, and the
+returned snapshot token in the `X-Holdings-Snapshot` header. The session-keyed token
+also detects changes to displayed security metadata. A changed snapshot returns 409
+`RECORDED_SECURITIES_CHANGED`; restart from the first page. Responses are private and
+`no-store`, and the token is not an authorization grant. The full reference set is
+currently scanned for each page; representative large-history performance is unverified.
 
 `GET /api/v1/portfolios/{portfolio_id}/securities/{security_id}/holdings` reads one
 owned portfolio and one market-qualified security. It uses the current corrected
@@ -322,12 +345,15 @@ The interface defaults to Traditional Chinese and follows the operating system's
 
 ### Recorded holdings browser
 
-Open **已記錄持倉** (`/portfolio`) in desktop or mobile navigation. Select a portfolio
-and a security using their bounded search controls; each view covers **one selected
-security**, not an automatic portfolio-wide inventory. Search more specifically if a
-picker reports more than 100 matches. Archived accounts with recorded facts remain
-readable. The optional effective date defaults to the security market's current date;
-previous dates replay currently corrected facts, not an audit-time snapshot.
+Open **已記錄持倉** (`/portfolio`) in desktop or mobile navigation and select a
+portfolio. The **組合涉及的證券** list offers the securities mentioned by its recorded
+trade/transfer history, including void records and future drafts; selecting one loads
+its account-level holding. The list is not an assertion of current holdings. You can
+also select a catalogue security using the bounded search control; search more
+specifically if a picker reports more than 100 matches. Each holding view covers one
+selected security. Archived accounts with recorded facts remain readable. The optional
+effective date defaults to the security market's current date; previous dates replay
+currently corrected facts, not an audit-time snapshot.
 
 The browser shows the server's decimal strings for each recorded account: quantity,
 remaining locked historical HKD cost, average historical cost and realized trade P&L.
@@ -343,9 +369,9 @@ network errors, offline pauses or failed refreshes, previously read numbers are 
 rather than presented as current; retry explicitly. Selection, dates, snapshot tokens
 and pages stay in authenticated memory, not in the browser address bar or persistent
 browser storage. The API request necessarily includes the selected IDs and effective
-date; its snapshot token is sent in a header. The browser currently requires the owner
-to choose a security and does not discover all held securities automatically. Manual
-quote/FX valuation is still under development.
+date; its snapshot token is sent in a header. The discovery list and holding results
+are independent; an unavailable list does not prevent manual security selection.
+Manual quote/FX valuation is still under development.
 
 ### Responsive financial workspace
 

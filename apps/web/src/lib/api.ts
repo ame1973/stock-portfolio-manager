@@ -17,6 +17,8 @@ const messages: Record<string, string> = {
   NOT_FOUND: "找不到紀錄，或你無權存取這項資料。",
   MISSING_FX: "缺少認列當日的歷史匯率，不能使用現價或預設匯率入帳。",
   FINANCIAL_OVERFLOW: "計算結果超過可儲存範圍，請核對金額與歷史匯率。",
+  RECORDED_SECURITIES_CHANGED: "證券清單或相關紀錄已變更，請從第一頁重新讀取。",
+  RECORDED_SECURITIES_UNAVAILABLE: "證券清單無法安全讀取，請檢查組合紀錄與有效備份。",
   HOLDINGS_CHANGED: "持倉或相關依據已變更，請從第一頁重新讀取。",
   HOLDINGS_UNAVAILABLE: "持倉資料目前無法安全讀取，請檢查伺服器與有效備份。",
   FUTURE_HOLDINGS_DATE: "持倉生效日不能晚於該證券市場的今日。",

@@ -12,6 +12,8 @@ const account: Schemas["Account"] = { id: "33333333-3333-4333-8333-333333333333"
 const secondAccount = { ...account, id: "55555555-5555-4555-8555-555555555555", name: "Second synthetic account" };
 const holding: Schemas["RecordedHolding"] = { account_id: account.id, quantity: "6.00000000", cost_hkd: "3123.123456789012345678901234567890", average_cost_hkd: "520.520576131502057613150205761315", realized_hkd: "605.280000", quality: "RECORDED", reason: null };
 const base: Schemas["PortfolioSecurityHoldings"] = { portfolio_id: portfolio.id, security_id: security.id, exchange_code: "HKG", quote_currency: "HKD", as_of: "2026-01-05", data_revision: "3", snapshot_token: "a".repeat(64), items: [holding], next_after_account_id: null, quality: "RECORDED", reason: null, scope: "CURRENT_CORRECTED_RECORDED_LEDGER", history_completeness: "UNVERIFIED" };
+const refs: Schemas["PortfolioSecurityReferences"] = { portfolio_id: portfolio.id, data_revision: "3", snapshot_token: "b".repeat(64), items: [], next_after_security_id: null, scope: "RECORDED_SECURITY_REFERENCES_ONLY", history_completeness: "UNVERIFIED", current_position: "NOT_ESTABLISHED" };
+const reference: Schemas["RecordedSecurityReference"] = { security_id: security.id, display_ticker: security.display_ticker, exchange_code: security.exchange_code, name: security.name, quote_currency: security.quote_currency, status: security.status };
 const reply = <T,>(data: T) => ({ data, response: new Response() });
 const rejected = (code: string, status = 409) => ({ error: { code, message: "Synthetic failure", request_id: "test", details: {} }, response: new Response(null, { status }) });
 
@@ -22,12 +24,16 @@ function renderUI() {
 }
 
 type Options = { params: { path: { portfolio_id: string; security_id: string }; query: { as_of?: string; after_account_id?: string; expected_data_revision?: string }; header?: { "X-Holdings-Snapshot": string } } };
-function reads(holdings: (options: Options) => Promise<ReturnType<typeof reply<Schemas["PortfolioSecurityHoldings"]>> | ReturnType<typeof rejected>>) {
+type RefOptions = { params: { path: { portfolio_id: string }; query: { after_security_id?: string; expected_data_revision?: string }; header?: { "X-Holdings-Snapshot": string } } };
+function reads(holdings: (options: Options) => Promise<ReturnType<typeof reply<Schemas["PortfolioSecurityHoldings"]>> | ReturnType<typeof rejected>>,
+  references: (options: RefOptions) => Promise<ReturnType<typeof reply<Schemas["PortfolioSecurityReferences"]>> | ReturnType<typeof rejected>> = async () => reply(refs),
+  detail: () => Promise<ReturnType<typeof reply<Schemas["Security"]>> | ReturnType<typeof rejected>> = async () => reply(security)) {
   return vi.spyOn(api, "GET").mockImplementation(async (path, options) => {
     switch (path) {
       case "/api/v1/portfolios": return reply({ items: [portfolio], next_cursor: null });
       case "/api/v1/securities": return reply({ items: [security], next_cursor: null });
-      case "/api/v1/securities/{id}": return reply(security);
+      case "/api/v1/securities/{id}": return detail();
+      case "/api/v1/portfolios/{portfolio_id}/recorded-securities": return references(options as RefOptions);
       case "/api/v1/accounts/{id}": {
         const id = (options as { params: { path: { id: string } } }).params.path.id;
         return reply(id === account.id ? account : secondAccount);
@@ -120,7 +126,7 @@ describe("recorded holdings browser", () => {
     const region = screen.getByRole("region", { name: "持倉結果" });
     fireEvent.click(within(within(region).getByRole("alert")).getByRole("button", { name: "重新載入第一頁" }));
     expect(await screen.findByText(holding.quantity!)).toBeVisible();
-    expect(screen.getByText(/第 1 頁/)).toBeVisible();
+    expect(within(screen.getByRole("region", { name: "持倉結果" })).getByText(/第 1 頁/)).toBeVisible();
   });
 
   it("rejects a response for the wrong security instead of showing unrelated financial data", async () => {
@@ -188,5 +194,114 @@ it("clears the previous snapshot when the effective date changes", async () => {
   expect(latest?.params.query.after_account_id).toBeUndefined();
   expect(latest?.params.query.expected_data_revision).toBeUndefined();
   expect(latest?.params.header).toBeUndefined();
-  expect(screen.getByText(/第 1 頁/)).toBeVisible();
+  expect(within(screen.getByRole("region", { name: "持倉結果" })).getByText(/第 1 頁/)).toBeVisible();
+});
+
+
+it("finds recorded security references for the selected portfolio without claiming a current position", async () => {
+  reads(async () => reply(base), async () => reply({ ...refs, items: [reference] }));
+  renderUI();
+  await screen.findByRole("option", { name: portfolio.name });
+  fireEvent.change(screen.getByLabelText("持倉組合", { exact: true }), { target: { value: portfolio.id } });
+  const list = screen.getByRole("region", { name: "組合涉及的證券" });
+  expect(await within(list).findByText(/清單不是目前持倉/)).toBeVisible();
+  const choice = await within(list).findByRole("button", { name: "查看 0005 / HKG 的已記錄持倉" });
+  expect(choice).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(choice);
+  expect(await screen.findByText(holding.quantity!)).toBeVisible();
+  expect(choice).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByLabelText("持倉證券", { exact: true })).toHaveValue(security.id);
+});
+
+it("pins security-reference pages and restarts after a changed snapshot", async () => {
+  const second = { ...reference, security_id: secondAccount.id, display_ticker: "OTHER" };
+  let changed = false;
+  const get = reads(async () => reply(base), async options => {
+    if (changed && options.params.query.after_security_id) return rejected("RECORDED_SECURITIES_CHANGED");
+    return reply(options.params.query.after_security_id ? { ...refs, items: [second] }
+      : { ...refs, items: [reference], next_after_security_id: reference.security_id });
+  });
+  renderUI(); await screen.findByRole("option", { name: portfolio.name });
+  fireEvent.change(screen.getByLabelText("持倉組合", { exact: true }), { target: { value: portfolio.id } });
+  const list = screen.getByRole("region", { name: "組合涉及的證券" });
+  await within(list).findByRole("button", { name: "查看 0005 / HKG 的已記錄持倉" });
+  fireEvent.click(within(list).getByRole("button", { name: "下一頁證券" }));
+  await within(list).findByRole("button", { name: "查看 OTHER / HKG 的已記錄持倉" });
+  const calls = () => (get.mock.calls as unknown as [string, RefOptions][]).filter(([path]) => path.endsWith("/recorded-securities")).map(([, options]) => options);
+  expect(calls().at(-1)?.params.query).toMatchObject({ after_security_id: reference.security_id, expected_data_revision: refs.data_revision });
+  expect(calls().at(-1)?.params.header).toEqual({ "X-Holdings-Snapshot": refs.snapshot_token });
+  fireEvent.click(within(list).getByRole("button", { name: "上一頁證券" }));
+  await within(list).findByRole("button", { name: "查看 0005 / HKG 的已記錄持倉" });
+  await waitFor(() => expect(calls().at(-1)?.params.query.expected_data_revision).toBe(refs.data_revision));
+  expect(calls().at(-1)?.params.query.after_security_id).toBeUndefined();
+  expect(calls().at(-1)?.params.header).toEqual({ "X-Holdings-Snapshot": refs.snapshot_token });
+  changed = true;
+  fireEvent.click(within(list).getByRole("button", { name: "下一頁證券" }));
+  expect(await within(list).findByRole("alert")).toHaveTextContent("證券清單或相關紀錄已變更");
+  expect(within(list).queryByRole("button", { name: "查看 OTHER / HKG 的已記錄持倉" })).not.toBeInTheDocument();
+  fireEvent.click(within(list).getByRole("button", { name: "重新載入證券第一頁" }));
+  await within(list).findByRole("button", { name: "查看 0005 / HKG 的已記錄持倉" });
+  expect(localStorage.length + sessionStorage.length).toBe(0);
+});
+
+it("keeps manual selection and holdings available when discovery fails", async () => {
+  reads(async () => reply(base), async () => rejected("RECORDED_SECURITIES_UNAVAILABLE", 503));
+  renderUI(); await choose();
+  const list = screen.getByRole("region", { name: "組合涉及的證券" });
+  expect(await within(list).findByRole("alert")).toHaveTextContent("證券清單無法安全讀取");
+  expect(await screen.findByText(holding.quantity!)).toBeVisible();
+  expect(within(list).getByRole("button", { name: "重試讀取證券清單" })).toBeVisible();
+  expect(within(list).getByRole("link", { name: "核對交易紀錄" })).toHaveAttribute("href", "/transactions");
+});
+
+
+it("clears the selected security and its financial values when the portfolio changes", async () => {
+  reads(async () => reply(base), async () => reply({ ...refs, items: [reference] }));
+  renderUI(); await choose(); await screen.findByText(holding.quantity!);
+  fireEvent.change(screen.getByLabelText("持倉組合", { exact: true }), { target: { value: "" } });
+  expect(screen.getByLabelText("持倉證券", { exact: true })).toHaveValue("");
+  expect(screen.queryByText(holding.quantity!)).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "組合涉及的證券" })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("持倉組合", { exact: true }), { target: { value: portfolio.id } });
+  expect(screen.getByLabelText("持倉證券", { exact: true })).toHaveValue("");
+  expect(screen.queryByText(holding.quantity!)).not.toBeInTheDocument();
+});
+
+
+it("rejects discovery data from a different portfolio without displaying it", async () => {
+  reads(async () => reply(base), async () => reply({ ...refs, portfolio_id: secondAccount.id, items: [reference] }));
+  renderUI(); await screen.findByRole("option", { name: portfolio.name });
+  fireEvent.change(screen.getByLabelText("持倉組合", { exact: true }), { target: { value: portfolio.id } });
+  const list = screen.getByRole("region", { name: "組合涉及的證券" });
+  expect(await within(list).findByRole("alert")).toHaveTextContent("證券清單回覆與所選組合不符");
+  expect(within(list).queryByRole("button", { name: "查看 0005 / HKG 的已記錄持倉" })).not.toBeInTheDocument();
+});
+
+it("hides stale security identity on lookup failure and allows a fresh retry", async () => {
+  let attempts = 0;
+  reads(async () => reply(base), async () => reply(refs), async () => {
+    attempts++; return attempts === 1 ? rejected("NOT_FOUND", 404) : reply(security);
+  });
+  renderUI(); await choose();
+  expect(await screen.findByText(/目前證券代號未能確認/)).toBeVisible();
+  expect(await screen.findByText(holding.quantity!)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "重試確認證券代號" }));
+  expect(await screen.findByText("0005 / HKG", { exact: true })).toBeVisible();
+});
+
+
+it("reselecting the same recorded security refreshes its holding instead of showing stale data", async () => {
+  let readsCount = 0;
+  reads(async () => {
+    readsCount++;
+    return reply(readsCount === 1 ? base : { ...base, items: [{ ...holding, quantity: "5.00000000" }] });
+  }, async () => reply({ ...refs, items: [reference] }));
+  renderUI(); await screen.findByRole("option", { name: portfolio.name });
+  fireEvent.change(screen.getByLabelText("持倉組合", { exact: true }), { target: { value: portfolio.id } });
+  const list = screen.getByRole("region", { name: "組合涉及的證券" });
+  const choice = await within(list).findByRole("button", { name: "查看 0005 / HKG 的已記錄持倉" });
+  fireEvent.click(choice); await screen.findByText(holding.quantity!);
+  fireEvent.click(choice);
+  expect(await screen.findByText("5.00000000")).toBeVisible();
+  expect(screen.queryByText(holding.quantity!)).not.toBeInTheDocument();
 });

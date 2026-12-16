@@ -7,8 +7,9 @@ import { Button } from "../../components/ui/button";
 import { FinancialTable, type LedgerColumn } from "../../components/ui/financial-table";
 import { ApiRequestError, checked, failureMessage } from "../../lib/api";
 import { useDesktop } from "../../lib/use-desktop";
-import { AccountName, SecurityName } from "../ledger/ReferenceName";
+import { AccountName } from "../ledger/ReferenceName";
 import { ReferenceSelect } from "../settings/ReferenceSelect";
+import { RecordedSecurityList } from "./RecordedSecurityList";
 
 type Holdings = components["schemas"]["PortfolioSecurityHoldings"];
 type Holding = components["schemas"]["RecordedHolding"] & { id: string };
@@ -48,6 +49,19 @@ function verifyPage(page: Holdings, portfolio: string, security: string, asOf: s
     throw new InvalidHoldingsResponse();
   }
   return page;
+}
+
+function CurrentSecurityName({ id }: { id: string }) {
+  const security = useQuery({
+    queryKey: ["securities", "record", id], staleTime: 0, retry: false,
+    queryFn: async ({ signal }) => checked(await api.GET("/api/v1/securities/{id}", { params: { path: { id } }, signal })),
+  });
+  if (security.isPaused || security.isFetching || security.isPending) return <p role="status" className="text-secondary">正在確認目前證券代號…</p>;
+  if (security.isError || !security.data || security.data.id !== id) return <div role="status" className="grid gap-2 text-secondary">
+    <p className="break-all">目前證券代號未能確認，識別碼：{id}</p>
+    <div><Button variant="outline" onClick={() => void security.refetch()}>重試確認證券代號</Button></div>
+  </div>;
+  return <strong>{security.data.display_ticker} / {security.data.exchange_code}</strong>;
 }
 
 function Metric({ label, value, unit = "", nullText = "無法確認" }: { label: string; value: string | null; unit?: string; nullText?: string }) {
@@ -103,8 +117,12 @@ export function HoldingsPage() {
   });
   function clearPages() { setPages([]); setAnchor(null); }
   function restart() { clearPages(); setGeneration(value => value + 1); }
-  function changePortfolio(value: string) { clearPages(); setPortfolio(value); }
-  function changeSecurity(value: string) { clearPages(); setSecurity(value); }
+  function changePortfolio(value: string) { clearPages(); setPortfolio(value); setSecurity(""); }
+  function changeSecurity(value: string) {
+    clearPages();
+    if (value && value === security) setGeneration(current => current + 1);
+    setSecurity(value);
+  }
   function changeDate(value: string) { clearPages(); setAsOf(value); }
   const selected = !!portfolio && !!security;
   // A background refresh or failed read must never leave an old financial result looking current.
@@ -137,6 +155,7 @@ export function HoldingsPage() {
         onChange={event => changeDate(event.target.value)} help="依目前更正後的紀錄回放，不是當時已知資料的歷史快照。" /></div>
       <p className="text-sm leading-7 text-secondary">每次只查看所選證券，不代表整個組合。可搜尋證券代號；沒有紀錄不代表實際持股為零。</p>
     </section>
+    {portfolio && <RecordedSecurityList key={portfolio} portfolio={portfolio} selected={security} onSelect={changeSecurity} />}
     <section aria-label="持倉結果" className="grid min-w-0 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">帳戶持倉</h2>
         <Button variant="outline" onClick={restart} disabled={!selected || result.isFetching}>從第一頁重新讀取</Button>
@@ -149,8 +168,8 @@ export function HoldingsPage() {
               <p>沒有顯示未重新確認的持倉。</p><div><Button variant="outline" onClick={changed ? restart : () => void result.refetch()}>{changed ? "重新載入第一頁" : "重試讀取持倉"}</Button></div></div>
               : null}
       {visible && <>
-        <div className="rounded-md border border-border bg-surface px-4 py-3 text-sm leading-7"><p><strong><SecurityName id={security} /></strong> 市場：{visible.exchange_code}；報價幣別：{visible.quote_currency}</p>
-          <p>有效日期：{visible.as_of}；已記錄歷史的完整性未驗證。</p></div>
+        <div className="rounded-md border border-border bg-surface px-4 py-3 text-sm leading-7"><CurrentSecurityName id={security} />
+          <p>市場：{visible.exchange_code}；報價幣別：{visible.quote_currency}</p><p>有效日期：{visible.as_of}；已記錄歷史的完整性未驗證。</p></div>
         {withheld && <div role="alert" className="rounded-md border border-danger bg-surface p-4 text-sm leading-7 text-danger">
           <strong>此證券的持倉需要覆核</strong><p>{reviewReasons[visible.reason ?? ""] ?? "持倉歷史未能安全核對。"} 此範圍的數值已隱藏，不代表零。</p>
           <Link to="/corporate-actions" className="inline-flex min-h-11 items-center underline">核對企業行動</Link>
